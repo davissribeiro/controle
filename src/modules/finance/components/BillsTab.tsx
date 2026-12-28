@@ -6,12 +6,15 @@ import {
   Plus,
   Repeat,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import type {
   FinanceBill,
   FinanceBillCheck,
   FinanceRecurringItem,
+  FinanceSettlementItem,
+  FinanceSettlementPerson,
 } from '@/core/types/entities';
 import {
   Badge,
@@ -27,6 +30,11 @@ import {
   mergeBillsWithMonthChecks,
   parseCurrencyInput,
 } from '../utils';
+import {
+  computeSettlementSummary,
+  formatSettlementDayWindow,
+  formatSignedCurrencyBrl,
+} from '../settlementsUtils';
 import type { SaveBillInput } from '../repository';
 
 interface BillsTabProps {
@@ -34,7 +42,11 @@ interface BillsTabProps {
   bills: FinanceBill[];
   checks: FinanceBillCheck[];
   recurringItems: FinanceRecurringItem[];
+  settlementPeople: FinanceSettlementPerson[];
+  settlementItems: FinanceSettlementItem[];
+  settledByPersonId: Record<string, boolean>;
   onTogglePaid: (billId: string) => Promise<void>;
+  onTogglePersonSettled: (personId: string) => Promise<void>;
   onSaveBill: (input: SaveBillInput, editingId?: string) => Promise<void>;
   onDeleteBill: (id: string) => Promise<void>;
 }
@@ -47,7 +59,11 @@ export function BillsTab({
   bills,
   checks,
   recurringItems,
+  settlementPeople,
+  settlementItems,
+  settledByPersonId,
   onTogglePaid,
+  onTogglePersonSettled,
   onSaveBill,
   onDeleteBill,
 }: BillsTabProps) {
@@ -71,6 +87,19 @@ export function BillsTab({
         .filter((item) => isRecurringDueInMonth(item, monthKey))
         .sort((a, b) => (a.billingDay ?? 99) - (b.billingDay ?? 99)),
     [recurringItems, monthKey],
+  );
+
+  const settlementsSummary = useMemo(
+    () =>
+      settlementPeople.map((person) => {
+        const items = settlementItems.filter((i) => i.personId === person.id);
+        return {
+          person,
+          summary: computeSettlementSummary(person, items),
+          settled: Boolean(settledByPersonId[person.id]),
+        };
+      }),
+    [settlementPeople, settlementItems, settledByPersonId],
   );
 
   const paidCount = merged.filter((item) => item.paid).length;
@@ -291,6 +320,73 @@ export function BillsTab({
           })}
         </Card>
       )}
+
+      {/* Integrated Family Settlements for This Month */}
+      {settlementsSummary.length > 0 ? (
+        <Card className="space-y-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <Users className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Acertos integrados deste mês</span>
+          </div>
+          <ul className="divide-y divide-[var(--border-subtle)]">
+            {settlementsSummary.map(({ person, summary, settled }) => (
+              <li
+                key={person.id}
+                className={cn(
+                  'py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-sm',
+                  settled && 'opacity-70',
+                )}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    aria-label={
+                      settled
+                        ? `Desmarcar acerto com ${person.name}`
+                        : `Marcar acerto com ${person.name} como concluído`
+                    }
+                    aria-pressed={settled}
+                    onClick={() => onTogglePersonSettled(person.id)}
+                    className={cn(
+                      'w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer',
+                      settled
+                        ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                        : 'border-[var(--border-strong)] hover:border-[var(--accent-primary)]',
+                    )}
+                  >
+                    {settled ? (
+                      <Check className="w-3 h-3" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span
+                      className={cn(
+                        'font-medium text-[var(--text-primary)] truncate',
+                        settled && 'line-through',
+                      )}
+                    >
+                      Acerto — {person.name}
+                    </span>
+                    <Badge>{formatSettlementDayWindow(person)}</Badge>
+                  </div>
+                </div>
+                <span
+                  className={cn(
+                    'font-semibold font-tabular shrink-0',
+                    summary.netBalance > 0
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : summary.netBalance < 0
+                        ? 'text-rose-700 dark:text-rose-300'
+                        : 'text-[var(--text-primary)]',
+                  )}
+                >
+                  {formatSignedCurrencyBrl(summary.netBalance)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       {/* Integrated Recurring Charges Due This Month */}
       {dueRecurringThisMonth.length > 0 ? (

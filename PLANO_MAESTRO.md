@@ -10,7 +10,7 @@
 | 2 | 2 | [x] | Módulo de Saúde (registro diário, gráficos e estatísticas) | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
 | 3 | 2 | [x] | Módulo de Compromissos, calendário e lembretes configuráveis | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
 | 4 | 2 | [x] | Financeiro — Gastos, Contas Pessoais e Recorrentes | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
-| 5 | 3 | [ ] | Financeiro — Acertos Familiares e Investimentos com PIN/Padrão | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
+| 5 | 3 | [x] | Financeiro — Acertos Familiares e Investimentos com PIN/Padrão | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 6 | 4 | [ ] | Estatísticas financeiras e visão consolidada | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5 |
 | 7 | 4 | [ ] | Importadores (Saúde e Financeiro) e backup local JSON | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 8 | 5 | [ ] | Sincronização em nuvem, autenticação e backup automático | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
@@ -79,8 +79,8 @@
 - Placares: FrontierCode-AA 2.0: Claude Sonnet 5.5 41.9 (max), Gemini Helium 40.2 (xhigh) | LiveBench 2.0 · Coding: Gemini 4 Carbon 83.3, Claude Opus 5.5 79.3, Gemini 4 Neon 79 | Artificial Analysis Coding Agent Index v2.1: Gemini 4 Neon 59 (xhigh), Gemini 4 Carbon 55 (high), Gemini 4 Hydrogen 52 (xhigh)
 - Avisos: Alguns placares de código não mediram todos os modelos dentro do Antigravity
 
-## [ ] Etapa 5: Financeiro — Acertos Familiares e Investimentos com PIN/Padrão
-- Situação: Não iniciada
+## [x] Etapa 5: Financeiro — Acertos Familiares e Investimentos com PIN/Padrão
+- Situação: Concluída
 - Depende de: etapa 4
 - Objetivo: Implementar controle de acertos por pessoa configurável (ex.: pai, mãe, irmã) com data de acerto flexível (ex.: dias 08–10), auxílio e lançamentos (+/-), opção de compartilhar/copiar resumo mensal formatado, rolagem automática de parcelas para o mês seguinte (com uma parcela a menos) e integração com Contas Pessoais. Implementar aba de Investimentos e Patrimônio (snapshots mensais por grupo) protegida por PIN ou padrão gráfico (criação obrigatória no primeiro acesso, bloqueio ao sair/reabrir e hash com salt).
 - Entrega verificável: Submódulos de Acertos e Investimentos completos com compartilhamento, rolagem de parcelas, bloqueio por PIN/padrão e testes unitários.

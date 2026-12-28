@@ -1,16 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   ListChecks,
+  Lock,
   Receipt,
   Repeat,
+  Users,
 } from 'lucide-react';
 import type {
   FinanceBill,
   FinanceBillCheck,
   FinanceExpense,
+  FinanceInvestmentSnapshot,
   FinanceRecurringItem,
+  FinanceSettlementItem,
+  FinanceSettlementPerson,
 } from '@/core/types/entities';
 import { Button, Card, PageHeader, cn } from '@/components/ui/primitives';
 import {
@@ -20,6 +25,13 @@ import {
   type SaveRecurringInput,
 } from './repository';
 import {
+  investmentsRepository,
+  settlementsRepository,
+  type SaveInvestmentEntryInput,
+  type SavePersonInput,
+  type SaveSettlementItemInput,
+} from './settlementsRepository';
+import {
   formatMonthKeyPtBr,
   getCurrentMonthKey,
   shiftMonthKey,
@@ -27,13 +39,22 @@ import {
 import { ExpensesTab } from './components/ExpensesTab';
 import { BillsTab } from './components/BillsTab';
 import { RecurringTab } from './components/RecurringTab';
+import { SettlementsTab } from './components/SettlementsTab';
+import { InvestmentsTab } from './components/InvestmentsTab';
 
-type FinanceTab = 'expenses' | 'bills' | 'recurring';
+type FinanceTab =
+  | 'expenses'
+  | 'bills'
+  | 'recurring'
+  | 'settlements'
+  | 'investments';
 
 const TABS: Array<{ id: FinanceTab; label: string; icon: typeof Receipt }> = [
   { id: 'expenses', label: 'Gastos', icon: Receipt },
   { id: 'bills', label: 'Contas', icon: ListChecks },
   { id: 'recurring', label: 'Recorrentes', icon: Repeat },
+  { id: 'settlements', label: 'Acertos', icon: Users },
+  { id: 'investments', label: 'Investimentos', icon: Lock },
 ];
 
 export function FinanceModulePage() {
@@ -50,25 +71,66 @@ export function FinanceModulePage() {
     [],
   );
 
+  // Settlements & Investments state
+  const [people, setPeople] = useState<FinanceSettlementPerson[]>([]);
+  const [settlementItems, setSettlementItems] = useState<
+    FinanceSettlementItem[]
+  >([]);
+  const [settledByPersonId, setSettledByPersonId] = useState<
+    Record<string, boolean>
+  >({});
+  const [allSnapshots, setAllSnapshots] = useState<FinanceInvestmentSnapshot[]>(
+    [],
+  );
+
   const loadData = useCallback(async (targetMonth: string) => {
-    const [exp, cats, billList, checks, rec] = await Promise.all([
-      financeRepository.listExpensesByMonth(targetMonth),
-      financeRepository.listCategories(),
-      financeRepository.listBills(),
-      financeRepository.listBillChecksByMonth(targetMonth),
-      financeRepository.listRecurring(),
-    ]);
+    const [exp, cats, billList, checks, rec, ppl, sItems, snapshots] =
+      await Promise.all([
+        financeRepository.listExpensesByMonth(targetMonth),
+        financeRepository.listCategories(),
+        financeRepository.listBills(),
+        financeRepository.listBillChecksByMonth(targetMonth),
+        financeRepository.listRecurring(),
+        settlementsRepository.listPeople(),
+        settlementsRepository.listItemsForMonthWithRollover(targetMonth),
+        investmentsRepository.listSnapshotsDesc(),
+      ]);
+
+    const settledMap: Record<string, boolean> = {};
+    for (const check of checks) {
+      if (check.billId.startsWith('settlement:') && check.paid) {
+        const pid = check.billId.slice('settlement:'.length);
+        settledMap[pid] = true;
+      }
+    }
+
     setExpenses(exp);
     setCategories(cats);
     setBills(billList);
     setBillChecks(checks);
     setRecurringItems(rec);
+    setPeople(ppl);
+    setSettlementItems(sItems);
+    setSettledByPersonId(settledMap);
+    setAllSnapshots(snapshots);
     setLoading(false);
   }, []);
 
   useEffect(() => {
     void loadData(monthKey);
   }, [loadData, monthKey]);
+
+  const currentSnapshot = useMemo(
+    () => allSnapshots.find((s) => s.month === monthKey) ?? null,
+    [allSnapshots, monthKey],
+  );
+
+  const previousSnapshot = useMemo(
+    () =>
+      allSnapshots.find((s) => s.month < monthKey && s.entries.length > 0) ??
+      null,
+    [allSnapshots, monthKey],
+  );
 
   const handleSaveExpense = async (
     input: SaveExpenseInput,
@@ -116,11 +178,57 @@ export function FinanceModulePage() {
     await loadData(monthKey);
   };
 
+  const handleSavePerson = async (
+    input: SavePersonInput,
+    editingId?: string,
+  ) => {
+    await settlementsRepository.savePerson(input, editingId);
+    await loadData(monthKey);
+  };
+
+  const handleDeletePerson = async (id: string) => {
+    await settlementsRepository.removePerson(id);
+    await loadData(monthKey);
+  };
+
+  const handleSaveSettlementItem = async (
+    input: SaveSettlementItemInput,
+    editingId?: string,
+  ) => {
+    await settlementsRepository.saveItem(input, editingId);
+    await loadData(monthKey);
+  };
+
+  const handleDeleteSettlementItem = async (id: string) => {
+    await settlementsRepository.removeItem(id);
+    await loadData(monthKey);
+  };
+
+  const handleTogglePersonSettled = async (personId: string) => {
+    await settlementsRepository.togglePersonMonthSettled(personId, monthKey);
+    await loadData(monthKey);
+  };
+
+  const handleSaveInvestmentEntry = async (input: SaveInvestmentEntryInput) => {
+    await investmentsRepository.upsertEntry(monthKey, input);
+    await loadData(monthKey);
+  };
+
+  const handleDeleteInvestmentEntry = async (entryId: string) => {
+    await investmentsRepository.removeEntry(monthKey, entryId);
+    await loadData(monthKey);
+  };
+
+  const handleCopyPreviousInvestments = async () => {
+    await investmentsRepository.copyFromLatestPreviousMonth(monthKey);
+    await loadData(monthKey);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Financeiro"
-        description="Gastos por categoria, contas mensais com reset automático e assinaturas recorrentes."
+        description="Gastos por categoria, contas mensais, recorrentes, acertos familiares e patrimônio protegido."
         actions={
           <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1">
             <button
@@ -164,7 +272,7 @@ export function FinanceModulePage() {
       <div
         role="tablist"
         aria-label="Seções financeiras"
-        className="inline-flex flex-wrap rounded-xl p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)]"
+        className="inline-flex flex-wrap gap-1 rounded-xl p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)]"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -178,7 +286,7 @@ export function FinanceModulePage() {
               aria-selected={selected}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium cursor-pointer',
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium cursor-pointer',
                 selected
                   ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
@@ -209,17 +317,42 @@ export function FinanceModulePage() {
           bills={bills}
           checks={billChecks}
           recurringItems={recurringItems}
+          settlementPeople={people}
+          settlementItems={settlementItems}
+          settledByPersonId={settledByPersonId}
           onTogglePaid={handleToggleBillPaid}
+          onTogglePersonSettled={handleTogglePersonSettled}
           onSaveBill={handleSaveBill}
           onDeleteBill={handleDeleteBill}
         />
-      ) : (
+      ) : activeTab === 'recurring' ? (
         <RecurringTab
           monthKey={monthKey}
           items={recurringItems}
           onSave={handleSaveRecurring}
           onToggleActive={handleToggleRecurring}
           onDelete={handleDeleteRecurring}
+        />
+      ) : activeTab === 'settlements' ? (
+        <SettlementsTab
+          monthKey={monthKey}
+          people={people}
+          items={settlementItems}
+          settledByPersonId={settledByPersonId}
+          onSavePerson={handleSavePerson}
+          onDeletePerson={handleDeletePerson}
+          onSaveItem={handleSaveSettlementItem}
+          onDeleteItem={handleDeleteSettlementItem}
+          onTogglePersonSettled={handleTogglePersonSettled}
+        />
+      ) : (
+        <InvestmentsTab
+          monthKey={monthKey}
+          snapshot={currentSnapshot}
+          previousSnapshot={previousSnapshot}
+          onSaveEntry={handleSaveInvestmentEntry}
+          onDeleteEntry={handleDeleteInvestmentEntry}
+          onCopyPreviousMonth={handleCopyPreviousInvestments}
         />
       )}
     </div>
