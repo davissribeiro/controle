@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Settings2, Sparkles } from 'lucide-react';
 import { moduleRegistry } from '@/core/modules/registry';
 import { usePreferences } from '@/core/preferences/PreferencesContext';
+import { openControleDB } from '@/core/storage/db';
 import {
   Card,
   EmptyState,
@@ -21,11 +22,35 @@ function formatTodayPtBr(): string {
 
 export function HomePage() {
   const { preferences } = usePreferences();
+  const [countsByModule, setCountsByModule] = useState<Record<string, number>>({});
 
   const enabledModules = useMemo(
     () => moduleRegistry.getEnabled(preferences.disabledModules),
     [preferences.disabledModules],
   );
+
+  useEffect(() => {
+    let active = true;
+    async function loadCounts() {
+      const db = await openControleDB();
+      const next: Record<string, number> = {};
+      for (const mod of enabledModules) {
+        let total = 0;
+        for (const store of mod.stores) {
+          const rows = await db.getAll(store);
+          total += rows.filter((item) => !item.deletedAt).length;
+        }
+        next[mod.id] = total;
+      }
+      if (active) setCountsByModule(next);
+    }
+    loadCounts().catch(() => {
+      // Ignore count failures gracefully
+    });
+    return () => {
+      active = false;
+    };
+  }, [enabledModules]);
 
   const todayLabel = useMemo(() => {
     const raw = formatTodayPtBr();
@@ -54,10 +79,14 @@ export function HomePage() {
           }
         />
       ) : (
-        <section aria-label="Áreas ativas" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <section
+          aria-label="Áreas ativas"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
           {enabledModules.map((mod) => {
             const Icon = mod.icon;
             const accent = MODULE_ACCENT_STYLES[mod.accent];
+            const count = countsByModule[mod.id] ?? 0;
             return (
               <Link
                 key={mod.id}
@@ -97,7 +126,9 @@ export function HomePage() {
 
                   <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                     <span>Abrir área</span>
-                    <span className="font-tabular">0 registros</span>
+                    <span className="font-tabular">
+                      {count} {count === 1 ? 'registro' : 'registros'}
+                    </span>
                   </div>
                 </Card>
               </Link>

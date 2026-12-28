@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import type { HealthEntry } from '@/core/types/entities';
+import {
+  buildSleepSeries,
+  buildWeightSeries,
+  calculateSleepMinutes,
+  computeHealthStats,
+  createEmptyMeals,
+  filterEntriesByPeriod,
+  formatSleepDuration,
+  parseActivitiesInput,
+  parseWeightInput,
+} from './utils';
+
+function makeEntry(overrides: Partial<HealthEntry> & { date: string }): HealthEntry {
+  return {
+    id: `id-${overrides.date}`,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    deletedAt: null,
+    syncStatus: 'local',
+    schemaVersion: 1,
+    weightKg: null,
+    meals: createEmptyMeals(),
+    exercise: { isRest: false, activities: [] },
+    ...overrides,
+  };
+}
+
+describe('Health utils', () => {
+  it('calculates sleep duration including overnight spans', () => {
+    expect(calculateSleepMinutes('01:00', '07:00')).toBe(360);
+    expect(calculateSleepMinutes('01:30', '09:20')).toBe(470);
+    expect(calculateSleepMinutes('23:30', '07:00')).toBe(450);
+    expect(calculateSleepMinutes('08:00', '08:00')).toBeNull();
+    expect(calculateSleepMinutes('01:00', '')).toBeNull();
+    expect(calculateSleepMinutes('25:00', '07:00')).toBeNull();
+  });
+
+  it('formats sleep durations cleanly in Portuguese', () => {
+    expect(formatSleepDuration(360)).toBe('6h');
+    expect(formatSleepDuration(470)).toBe('7h50');
+    expect(formatSleepDuration(null)).toBe('—');
+  });
+
+  it('parses decimal weights with comma, dot, or kg suffix', () => {
+    expect(parseWeightInput('71,35')).toBe(71.35);
+    expect(parseWeightInput('72.2 kg')).toBe(72.2);
+    expect(parseWeightInput('  ')).toBeNull();
+    expect(parseWeightInput('-10')).toBe('invalid');
+    expect(parseWeightInput('abc')).toBe('invalid');
+  });
+
+  it('splits activity lists cleanly', () => {
+    expect(parseActivitiesInput('Basquete, Natação (1000m); Corrida')).toEqual([
+      'Basquete',
+      'Natação (1000m)',
+      'Corrida',
+    ]);
+  });
+
+  it('computes skipped meals, exercise weekly average, streaks, and extremes', () => {
+    const entries: HealthEntry[] = [
+      makeEntry({
+        date: '2026-12-01',
+        weightKg: 70.0,
+        sleepStart: '01:00',
+        sleepEnd: '07:00',
+        sleepMinutes: 360,
+        meals: {
+          ...createEmptyMeals(),
+          morning: { text: '', skipped: true },
+        },
+        exercise: { isRest: false, activities: ['Natação', 'Basquete'] },
+      }),
+      makeEntry({
+        date: '2026-12-02',
+        weightKg: 70.5,
+        sleepStart: '00:30',
+        sleepEnd: '08:00',
+        sleepMinutes: 450,
+        exercise: { isRest: false, activities: ['Natação'] },
+      }),
+      makeEntry({
+        date: '2026-12-03',
+        sleepStart: '02:00',
+        sleepEnd: '09:30',
+        sleepMinutes: 450,
+        meals: {
+          ...createEmptyMeals(),
+          afternoon: { text: '', skipped: true },
+        },
+        exercise: { isRest: true, activities: [] },
+      }),
+      makeEntry({
+        date: '2026-12-14',
+        weightKg: 71.2,
+        sleepStart: '01:00',
+        sleepEnd: '08:00',
+        sleepMinutes: 420,
+        meals: {
+          ...createEmptyMeals(),
+          morning: { text: '', skipped: true },
+          night: { text: '', skipped: true },
+        },
+        exercise: { isRest: false, activities: ['Basquete'] },
+      }),
+    ];
+
+    const stats = computeHealthStats(entries);
+
+    expect(stats.totalDays).toBe(4);
+    expect(stats.spanDays).toBe(14);
+    expect(stats.weeksObserved).toBe(2);
+
+    // Weight
+    expect(stats.weight.count).toBe(3);
+    expect(stats.weight.first).toBe(70);
+    expect(stats.weight.latest).toBe(71.2);
+    expect(stats.weight.delta).toBe(1.2);
+    expect(stats.weight.min).toBe(70);
+    expect(stats.weight.max).toBe(71.2);
+
+    // Sleep
+    expect(stats.sleep.count).toBe(4);
+    expect(stats.sleep.averageMinutes).toBe(420);
+    expect(stats.sleep.nightsAbove7h).toBe(3);
+    expect(stats.sleep.percentAbove7h).toBe(75);
+
+    // Skipped meals
+    expect(stats.meals.daysWithAnySkipped).toBe(3);
+    expect(stats.meals.totalSkippedMeals).toBe(4);
+    expect(stats.meals.byMeal.morning).toEqual({ count: 2, percent: 50 });
+    expect(stats.meals.byMeal.afternoon).toEqual({ count: 1, percent: 25 });
+    expect(stats.meals.byMeal.night).toEqual({ count: 1, percent: 25 });
+    expect(stats.meals.byMeal.lunch).toEqual({ count: 0, percent: 0 });
+
+    // Exercise
+    expect(stats.exercise.activeDays).toBe(3);
+    expect(stats.exercise.restDays).toBe(1);
+    expect(stats.exercise.averageDaysPerWeek).toBe(1.5);
+    expect(stats.exercise.longestStreak).toBe(2);
+    expect(stats.exercise.topActivities[0]).toEqual({ name: 'Basquete', count: 2 });
+    expect(stats.exercise.topActivities[1]).toEqual({ name: 'Natação', count: 2 });
+
+    // Series ordering
+    expect(buildWeightSeries(entries).map((p) => p.date)).toEqual([
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-14',
+    ]);
+    expect(buildSleepSeries(entries)).toHaveLength(4);
+  });
+
+  it('filters entries accurately by period window', () => {
+    const entries = [
+      makeEntry({ date: '2026-12-01' }),
+      makeEntry({ date: '2026-12-22' }),
+      makeEntry({ date: '2026-12-28' }),
+    ];
+
+    expect(filterEntriesByPeriod(entries, '7d', '2026-12-28').map((e) => e.date)).toEqual([
+      '2026-12-22',
+      '2026-12-28',
+    ]);
+    expect(filterEntriesByPeriod(entries, '30d', '2026-12-28')).toHaveLength(3);
+  });
+});

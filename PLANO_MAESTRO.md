@@ -7,7 +7,7 @@
 | # | Fase | Status | Etapa | Dificuldade | Modelo recomendado | Alternativas |
 |---|---|---|---|---|---|---|
 | 1 | 1 | [x] | Arquitetura modular, design system e base do projeto | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
-| 2 | 2 | [ ] | Módulo de Saúde (registro diário, gráficos e estatísticas) | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
+| 2 | 2 | [x] | Módulo de Saúde (registro diário, gráficos e estatísticas) | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
 | 3 | 2 | [ ] | Módulo de Compromissos, calendário e lembretes configuráveis | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
 | 4 | 2 | [ ] | Financeiro — Gastos, Contas Pessoais e Recorrentes | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
 | 5 | 3 | [ ] | Financeiro — Acertos Familiares e Investimentos com PIN/Padrão | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
@@ -34,8 +34,8 @@
 - Placares: FrontierCode-AA 2.0: Claude Sonnet 5.5 41.9 (max), Gemini Helium 40.2 (xhigh) | LiveBench 2.0 · Coding: Gemini 4 Carbon 83.3, Claude Opus 5.5 79.3, Gemini 4 Neon 79 | Artificial Analysis Coding Agent Index v2.1: Gemini 4 Neon 59 (xhigh), Gemini 4 Carbon 55 (high), Gemini 4 Hydrogen 52 (xhigh)
 - Avisos: Alguns placares de código não mediram todos os modelos dentro do Antigravity
 
-## [ ] Etapa 2: Módulo de Saúde (registro diário, gráficos e estatísticas)
-- Situação: Não iniciada
+## [x] Etapa 2: Módulo de Saúde (registro diário, gráficos e estatísticas)
+- Situação: Concluída
 - Depende de: etapa 1
 - Objetivo: Implementar registro diário limpo com peso (observação opcional), sono (faixa h-h com cálculo atravessando meia-noite e observação), refeições (manhã, almoço, tarde e noite com marcação de "pulei") e exercícios/descanso; histórico, gráficos de evolução de peso e sono e estatísticas (dias pulando cada refeição, média de dias com exercício por semana, médias de sono e variação de peso).
 - Entrega verificável: Módulo de Saúde funcional com CRUD, gráficos interativos, estatísticas e testes unitários dos cálculos de sono e métricas.
