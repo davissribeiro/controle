@@ -45,7 +45,13 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === '/healthz' || url.pathname === '/sw.js') return;
+  if (
+    url.pathname === '/healthz' ||
+    url.pathname === '/sw.js' ||
+    url.pathname.startsWith('/downloads/')
+  ) {
+    return;
+  }
   if (url.pathname.startsWith('/__/')) return;
 
   if (request.mode === 'navigate') {

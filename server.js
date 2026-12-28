@@ -22,9 +22,10 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.apk': 'application/vnd.android.package-archive',
 };
 
-function sendFile(res, filePath, cacheControl) {
+function sendFile(res, filePath, cacheControl, extraHeaders = {}) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
@@ -40,6 +41,7 @@ function sendFile(res, filePath, cacheControl) {
       'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
+      ...extraHeaders,
     });
     res.end(content);
   });
@@ -51,6 +53,14 @@ const server = http.createServer((req, res) => {
   if (reqUrl.pathname === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (reqUrl.pathname === '/downloads/controle.apk') {
+    const apkPath = path.join(__dirname, 'downloads', 'controle.apk');
+    sendFile(res, apkPath, 'public, max-age=300', {
+      'Content-Disposition': 'attachment; filename="Controle.apk"',
+    });
     return;
   }
 

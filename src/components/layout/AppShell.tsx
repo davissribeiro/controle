@@ -19,8 +19,7 @@ import { usePreferences } from '@/core/preferences/PreferencesContext';
 import { useSync } from '@/core/sync/SyncContext';
 import { cn, MODULE_ACCENT_STYLES } from '@/components/ui/primitives';
 
-export const APK_DOWNLOAD_URL =
-  'https://github.com/davissribeiro/controle/releases/latest/download/controle.apk';
+export const APK_DOWNLOAD_URL = '/downloads/controle.apk';
 
 function isRunningNativeApp(): boolean {
   try {
