@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import {
   BarChart3,
   ChevronLeft,
@@ -7,6 +8,7 @@ import {
   Lock,
   Receipt,
   Repeat,
+  Upload,
   Users,
 } from 'lucide-react';
 import type {
@@ -240,46 +242,60 @@ export function FinanceModulePage() {
     await loadData(monthKey);
   };
 
+  const inRouter = useInRouterContext();
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Financeiro"
         description="Gastos por categoria, contas mensais, recorrentes, acertos familiares, patrimônio e estatísticas."
         actions={
-          <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1">
-            <button
-              type="button"
-              id="finance-prev-month"
-              aria-label="Mês anterior"
-              onClick={() => setMonthKey((prev) => shiftMonthKey(prev, -1))}
-              className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <span
-              id="finance-current-month-label"
-              className="px-2.5 text-sm font-semibold text-[var(--text-primary)] min-w-[140px] text-center"
-            >
-              {formatMonthKeyPtBr(monthKey)}
-            </span>
-            <button
-              type="button"
-              id="finance-next-month"
-              aria-label="Próximo mês"
-              onClick={() => setMonthKey((prev) => shiftMonthKey(prev, 1))}
-              className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-            {monthKey !== currentMonth ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setMonthKey(currentMonth)}
+          <div className="flex flex-wrap items-center gap-2">
+            {inRouter ? (
+              <Link
+                to="/dados?tab=finance"
+                id="finance-import-link"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl text-sm font-medium border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
               >
-                Hoje
-              </Button>
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Importar</span>
+              </Link>
             ) : null}
+            <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1">
+              <button
+                type="button"
+                id="finance-prev-month"
+                aria-label="Mês anterior"
+                onClick={() => setMonthKey((prev) => shiftMonthKey(prev, -1))}
+                className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <span
+                id="finance-current-month-label"
+                className="px-2.5 text-sm font-semibold text-[var(--text-primary)] min-w-[140px] text-center"
+              >
+                {formatMonthKeyPtBr(monthKey)}
+              </span>
+              <button
+                type="button"
+                id="finance-next-month"
+                aria-label="Próximo mês"
+                onClick={() => setMonthKey((prev) => shiftMonthKey(prev, 1))}
+                className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+              {monthKey !== currentMonth ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setMonthKey(currentMonth)}
+                >
+                  Hoje
+                </Button>
+              ) : null}
+            </div>
           </div>
         }
       />

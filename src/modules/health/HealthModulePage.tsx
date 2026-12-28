@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import {
   BarChart3,
   BookOpen,
@@ -10,6 +11,7 @@ import {
   Scale,
   Search,
   Trash2,
+  Upload,
   Utensils,
 } from 'lucide-react';
 import type { HealthEntry } from '@/core/types/entities';
@@ -174,6 +176,8 @@ export function HealthModulePage() {
     await loadEntries();
   };
 
+  const inRouter = useInRouterContext();
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -181,6 +185,16 @@ export function HealthModulePage() {
         description="Acompanhe seu peso, sono, refeições e exercícios dia a dia com gráficos e estatísticas."
         actions={
           <div className="flex items-center gap-2">
+            {inRouter ? (
+              <Link
+                to="/dados?tab=health"
+                id="health-import-link"
+                className="inline-flex items-center justify-center gap-2 h-10 px-3.5 rounded-xl text-sm font-medium border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+              >
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Importar</span>
+              </Link>
+            ) : null}
             <Button
               variant="secondary"
               id="health-open-charts-btn"

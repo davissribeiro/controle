@@ -12,7 +12,7 @@
 | 4 | 2 | [x] | Financeiro — Gastos, Contas Pessoais e Recorrentes | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
 | 5 | 3 | [x] | Financeiro — Acertos Familiares e Investimentos com PIN/Padrão | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 6 | 4 | [x] | Estatísticas financeiras e visão consolidada | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5 |
-| 7 | 4 | [ ] | Importadores (Saúde e Financeiro) e backup local JSON | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
+| 7 | 4 | [x] | Importadores (Saúde e Financeiro) e backup local JSON | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 8 | 5 | [ ] | Sincronização em nuvem, autenticação e backup automático | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 9 | 6 | [ ] | Refinamento de UI/UX, responsividade e estados vazios | Intermediária | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Gemini 4 Hydrogen |
 | 10 | 7 | [ ] | Empacotamento PWA + Capacitor, notificações nativas e documentação final | Intermediária | **Gemini 4 Hydrogen** | - |
@@ -108,8 +108,8 @@
 - Alternativas: Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5
 - Placares: LiveBench 2.0 · Data Analysis: Gemini 4 Carbon 86.5, Gemini 4 Neon 85.3, Gemini 4 Hydrogen 83.2 | LiveBench 2.0 · Research: Gemini 4 Neon 94.5, Gemini 4 Carbon 92.5, Gemini Helium 91.4
 
-## [ ] Etapa 7: Importadores (Saúde e Financeiro) e backup local JSON
-- Situação: Não iniciada
+## [x] Etapa 7: Importadores (Saúde e Financeiro) e backup local JSON
+- Situação: Concluída
 - Depende de: etapa 2, etapa 4, etapa 5
 - Objetivo: Criar assistentes de importação dentro do app (mantendo o app limpo para qualquer usuário) com parser tolerante para os modelos `controle saude.txt` (datas sem ano, peso inline ou em linha própria, sono com observação, "pulei", "descanso") e `financeiro.txt` (Acertos com parcelas xN, Gastos com ou sem hífen, Contas Pessoais, Recorrentes e Investimentos), tela de pré-visualização editável e deduplicação antes de gravar, além de exportação/importação completa em JSON.
 - Entrega verificável: Assistente de importação com prévia e backup JSON + testes com fixtures sintéticas sem dados pessoais reais.

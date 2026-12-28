@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Cloud,
   Download,
   Monitor,
   Moon,
   Sun,
+  Upload,
   type LucideIcon,
 } from 'lucide-react';
 import { moduleRegistry } from '@/core/modules/registry';
@@ -151,19 +153,45 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      {/* Data & Sync placeholders */}
+      {/* Data & Sync */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="space-y-2.5">
+        <Card className="space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
               <Download className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>Importação e backup</span>
             </div>
-            <Badge>Em breve</Badge>
+            <Badge tone="emerald">Disponível</Badge>
           </div>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            Importe seus arquivos de saúde e finanças com pré-visualização ou exporte uma cópia completa dos seus dados.
+            Importe seus arquivos de saúde e finanças com pré-visualização editável ou faça backup completo em JSON.
           </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Link
+              to="/dados?tab=health"
+              id="settings-import-health"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Importar Saúde</span>
+            </Link>
+            <Link
+              to="/dados?tab=finance"
+              id="settings-import-finance"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Importar Financeiro</span>
+            </Link>
+            <Link
+              to="/dados?tab=backup"
+              id="settings-backup-json"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium bg-[var(--accent-soft)] text-[var(--accent-soft-fg)] hover:opacity-90"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Backup JSON</span>
+            </Link>
+          </div>
         </Card>
 
         <Card className="space-y-2.5">

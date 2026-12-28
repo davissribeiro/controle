@@ -8,6 +8,7 @@ import {
 import { AppShell } from '@/components/layout/AppShell';
 import { HomePage } from '@/pages/HomePage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { DataCenterPage } from '@/pages/DataCenterPage';
 
 export function AppRoutes() {
   const { preferences } = usePreferences();
@@ -31,6 +32,7 @@ export function AppRoutes() {
             />
           );
         })}
+        <Route path="/dados" element={<DataCenterPage />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
