@@ -10,6 +10,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { HomePage } from '@/pages/HomePage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { DataCenterPage } from '@/pages/DataCenterPage';
+import { MobileAuthPage } from '@/pages/MobileAuthPage';
 
 export function AppRoutes() {
   const { preferences } = usePreferences();
@@ -21,6 +22,7 @@ export function AppRoutes() {
 
   return (
     <Routes>
+      <Route path="/auth-app" element={<MobileAuthPage />} />
       <Route element={<AppShell />}>
         <Route path="/" element={<HomePage />} />
         {enabledModules.map((mod) => {

@@ -105,4 +105,36 @@ describe('Sync conflict resolution and helpers', () => {
     const afterSync = await engine.syncNow();
     expect(afterSync.mode).toBe('local_only');
   });
+
+  it('resolves same-origin authDomain on HTTPS hosted origins and parses native auth deep links', async () => {
+    const { resolveAuthDomain } = await import('./firebase');
+    const { parseNativeAuthCallbackUrl } = await import('./SyncContext');
+    const { buildAppAuthCallbackUrl } = await import('@/pages/MobileAuthPage');
+
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: new URL('https://controle-pessoal.cloud.run/configuracoes'),
+    });
+    expect(resolveAuthDomain()).toBe('controle-pessoal.cloud.run');
+
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: new URL('http://localhost:8080/configuracoes'),
+    });
+    expect(resolveAuthDomain()).toBe('acoustic-palace-93zd3.firebaseapp.com');
+
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: originalLocation,
+    });
+
+    const callbackUrl = buildAppAuthCallbackUrl('id-tok-123', 'acc-tok-456');
+    expect(parseNativeAuthCallbackUrl(callbackUrl)).toEqual({
+      idToken: 'id-tok-123',
+      accessToken: 'acc-tok-456',
+      error: null,
+    });
+    expect(parseNativeAuthCallbackUrl('https://example.com/other')).toBeNull();
+  });
 });

@@ -1,6 +1,7 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { Capacitor } from '@capacitor/core';
 import firebaseConfig from '../../../firebase-applet-config.json';
 
 export enum OperationType {
@@ -33,6 +34,27 @@ let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
 
+export function resolveAuthDomain(): string {
+  if (typeof window === 'undefined') return firebaseConfig.authDomain;
+  try {
+    if (Capacitor.isNativePlatform()) {
+      return firebaseConfig.authDomain;
+    }
+  } catch {
+    // Ignore platform check failure
+  }
+  const { protocol, hostname, host } = window.location;
+  if (
+    protocol === 'https:' &&
+    hostname &&
+    hostname !== 'localhost' &&
+    hostname !== '127.0.0.1'
+  ) {
+    return host;
+  }
+  return firebaseConfig.authDomain;
+}
+
 export function isFirebaseConfigured(): boolean {
   return Boolean(
     firebaseConfig &&
@@ -49,7 +71,13 @@ export function getFirebaseServices(): {
 } {
   if (!cachedApp) {
     const existing = getApps();
-    cachedApp = existing.length > 0 ? existing[0] : initializeApp(firebaseConfig);
+    cachedApp =
+      existing.length > 0
+        ? existing[0]
+        : initializeApp({
+            ...firebaseConfig,
+            authDomain: resolveAuthDomain(),
+          });
   }
   if (!cachedAuth) {
     cachedAuth = getAuth(cachedApp);

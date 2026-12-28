@@ -1,4 +1,5 @@
 import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,21 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distDir = path.join(__dirname, 'dist');
+
+function loadFirebaseAuthDomain() {
+  try {
+    const raw = fs.readFileSync(
+      path.join(__dirname, 'firebase-applet-config.json'),
+      'utf-8',
+    );
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.authDomain === 'string' ? parsed.authDomain : '';
+  } catch {
+    return '';
+  }
+}
+
+const FIREBASE_AUTH_DOMAIN = loadFirebaseAuthDomain();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -24,6 +40,44 @@ const MIME_TYPES = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.apk': 'application/vnd.android.package-archive',
 };
+
+function proxyFirebaseAuth(req, res, reqUrl) {
+  const upstreamHeaders = { ...req.headers };
+  delete upstreamHeaders.host;
+  delete upstreamHeaders.connection;
+  upstreamHeaders.host = FIREBASE_AUTH_DOMAIN;
+
+  const proxyReq = https.request(
+    {
+      hostname: FIREBASE_AUTH_DOMAIN,
+      port: 443,
+      path: `${reqUrl.pathname}${reqUrl.search}`,
+      method: req.method,
+      headers: upstreamHeaders,
+    },
+    (proxyRes) => {
+      const headers = { ...proxyRes.headers };
+      delete headers.connection;
+      delete headers['transfer-encoding'];
+      if (Array.isArray(headers['set-cookie'])) {
+        headers['set-cookie'] = headers['set-cookie'].map((cookie) =>
+          cookie.replace(/;\s*Domain=[^;]+/gi, ''),
+        );
+      }
+      res.writeHead(proxyRes.statusCode || 502, headers);
+      proxyRes.pipe(res);
+    },
+  );
+
+  proxyReq.on('error', () => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+    }
+    res.end('Auth proxy error');
+  });
+
+  req.pipe(proxyReq);
+}
 
 function sendFile(res, filePath, cacheControl, extraHeaders = {}) {
   const ext = path.extname(filePath).toLowerCase();
@@ -53,6 +107,11 @@ const server = http.createServer((req, res) => {
   if (reqUrl.pathname === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (reqUrl.pathname.startsWith('/__/') && FIREBASE_AUTH_DOMAIN) {
+    proxyFirebaseAuth(req, res, reqUrl);
     return;
   }
 

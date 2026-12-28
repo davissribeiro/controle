@@ -7,9 +7,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Browser as CapacitorBrowser } from '@capacitor/browser';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signOut as firebaseSignOut,
   type User,
@@ -17,6 +21,37 @@ import {
 import { getFirebaseServices, isFirebaseConfigured } from './firebase';
 import { firestoreSyncEngine } from './firestoreSync';
 import type { SyncSnapshot } from './types';
+
+export const NATIVE_MOBILE_AUTH_URL = 'https://controle-pessoal.cloud.run/auth-app';
+
+export interface NativeAuthCallbackPayload {
+  idToken: string | null;
+  accessToken: string | null;
+  error: string | null;
+}
+
+export function parseNativeAuthCallbackUrl(
+  rawUrl: string,
+): NativeAuthCallbackPayload | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.protocol !== 'com.davissribeiro.controle:' ||
+      parsed.hostname !== 'auth'
+    ) {
+      return null;
+    }
+    const fragment = parsed.hash.replace(/^#/, '');
+    const params = fragment ? new URLSearchParams(fragment) : parsed.searchParams;
+    return {
+      idToken: params.get('id_token'),
+      accessToken: params.get('access_token'),
+      error: params.get('error'),
+    };
+  } catch {
+    return null;
+  }
+}
 
 export interface CloudUserInfo {
   uid: string;
@@ -55,6 +90,14 @@ function isEmbeddedFrame(): boolean {
     return typeof window !== 'undefined' && window.self !== window.top;
   } catch {
     return true;
+  }
+}
+
+function isNativeAppPlatform(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
   }
 }
 
@@ -101,14 +144,91 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (firebaseUser) {
         setAuthError(null);
         setStandaloneAuthUrl(null);
+        setSigningIn(false);
         void firestoreSyncEngine.attachUser(firebaseUser.uid);
       } else {
         firestoreSyncEngine.detachUser();
       }
     });
 
+    const handleNativeCallbackUrl = async (url: string) => {
+      const payload = parseNativeAuthCallbackUrl(url);
+      if (!payload) return;
+
+      CapacitorBrowser.close().catch(() => {});
+
+      if (payload.error) {
+        setAuthError(payload.error);
+        setSigningIn(false);
+        return;
+      }
+
+      if (!payload.idToken && !payload.accessToken) {
+        setAuthError('Credencial do Google não recebida. Tente novamente.');
+        setSigningIn(false);
+        return;
+      }
+
+      setSigningIn(true);
+      setAuthError(null);
+      try {
+        const credential = GoogleAuthProvider.credential(
+          payload.idToken,
+          payload.accessToken,
+        );
+        await signInWithCredential(auth, credential);
+      } catch (err) {
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível concluir o login no aplicativo.',
+        );
+      } finally {
+        setSigningIn(false);
+      }
+    };
+
+    let removeUrlListener: (() => void) | null = null;
+    let removeBrowserListener: (() => void) | null = null;
+
+    if (isNativeAppPlatform()) {
+      CapacitorApp.getLaunchUrl()
+        .then((res) => {
+          if (res?.url) {
+            void handleNativeCallbackUrl(res.url);
+          }
+        })
+        .catch(() => {});
+
+      CapacitorApp.addListener('appUrlOpen', (event) => {
+        void handleNativeCallbackUrl(event.url);
+      })
+        .then((handle) => {
+          removeUrlListener = () => {
+            void handle.remove();
+          };
+        })
+        .catch(() => {});
+
+      CapacitorBrowser.addListener('browserFinished', () => {
+        window.setTimeout(() => {
+          if (!auth.currentUser) {
+            setSigningIn(false);
+          }
+        }, 1200);
+      })
+        .then((handle) => {
+          removeBrowserListener = () => {
+            void handle.remove();
+          };
+        })
+        .catch(() => {});
+    }
+
     return () => {
       unsub();
+      removeUrlListener?.();
+      removeBrowserListener?.();
       firestoreSyncEngine.detachUser();
     };
   }, [configured]);
@@ -117,6 +237,24 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     if (!configured) return;
     setAuthError(null);
 
+    if (isNativeAppPlatform()) {
+      setSigningIn(true);
+      try {
+        await CapacitorBrowser.open({
+          url: NATIVE_MOBILE_AUTH_URL,
+          toolbarColor: '#0F766E',
+        });
+      } catch (err) {
+        setSigningIn(false);
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível abrir a tela de login no navegador.',
+        );
+      }
+      return;
+    }
+
     const standaloneUrl = new URL(window.location.href);
     if (standaloneUrl.hostname === '127.0.0.1') {
       standaloneUrl.hostname = 'localhost';
@@ -124,7 +262,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (isEmbeddedFrame()) {
+    const embedded = isEmbeddedFrame();
+    if (embedded) {
       setStandaloneAuthUrl(standaloneUrl.toString());
     }
 
@@ -139,11 +278,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           : '';
 
       if (POPUP_FALLBACK_CODES.has(code)) {
-        setStandaloneAuthUrl(standaloneUrl.toString());
+        if (embedded || code === 'auth/popup-blocked') {
+          setStandaloneAuthUrl(standaloneUrl.toString());
+        }
         setAuthError(
           code === 'auth/unauthorized-domain'
             ? 'Este endereço ainda não está autorizado para login. Abra no endereço oficial ou tente novamente em instantes.'
-            : 'Não foi possível concluir o login na janela pop-up. Você pode abrir o aplicativo direto no navegador para entrar.',
+            : code === 'auth/popup-closed-by-user'
+              ? 'A janela de login foi fechada antes de concluir. Tente novamente.'
+              : 'Não foi possível concluir o login na janela pop-up. Você pode abrir o aplicativo direto no navegador para entrar.',
         );
       } else {
         setAuthError(
