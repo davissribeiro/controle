@@ -8,23 +8,23 @@
   --surface-subtle: #efede7;
   --surface-hover: #eae7df;
   --border-subtle: #e5e2d9;
-  --border-strong: #d3cec2;
+  --border-strong: #cfc9bc;
 
   --text-primary: #18181b;
-  --text-secondary: #52504a;
-  --text-muted: #78746c;
+  --text-secondary: #4a4843;
+  --text-muted: #66625b;
 
   --accent-primary: #0f766e;
   --accent-primary-hover: #0d5f59;
   --accent-primary-fg: #ffffff;
   --accent-soft: #e6f6f4;
-  --accent-soft-fg: #0f5d56;
+  --accent-soft-fg: #0d5750;
 
   --danger-primary: #b91c1c;
   --danger-soft: #fee2e2;
 
   --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 1px 3px rgba(24, 24, 27, 0.03);
-  --shadow-elevated: 0 8px 24px -6px rgba(24, 24, 27, 0.08), 0 2px 6px rgba(24, 24, 27, 0.04);
+  --shadow-elevated: 0 10px 28px -6px rgba(24, 24, 27, 0.1), 0 2px 6px rgba(24, 24, 27, 0.05);
 
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -38,15 +38,15 @@
   --surface-subtle: #1d2429;
   --surface-hover: #242d33;
   --border-subtle: #263038;
-  --border-strong: #36434d;
+  --border-strong: #394752;
 
   --text-primary: #f3f5f6;
-  --text-secondary: #b4bfc7;
-  --text-muted: #82919c;
+  --text-secondary: #bec8d0;
+  --text-muted: #93a2ad;
 
   --accent-primary: #2dd4bf;
   --accent-primary-hover: #5eead4;
-  --accent-primary-fg: #09201e;
+  --accent-primary-fg: #08201e;
   --accent-soft: #132c2b;
   --accent-soft-fg: #5eead4;
 
@@ -54,7 +54,7 @@
   --danger-soft: #3b1818;
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.02) inset;
-  --shadow-elevated: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
+  --shadow-elevated: 0 14px 32px -8px rgba(0, 0, 0, 0.6);
 
   color-scheme: dark;
 }
@@ -67,6 +67,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -96,6 +97,27 @@
   }
 }
 
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-in {
+  animation: fadeSlideIn 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-in {
+    animation: none;
+  }
+}
+
 .font-tabular {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -113,4 +135,13 @@
 
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }

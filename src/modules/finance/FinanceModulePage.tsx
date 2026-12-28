@@ -306,35 +306,37 @@ export function FinanceModulePage() {
         }
       />
 
-      {/* Submodule Tabs */}
-      <div
-        role="tablist"
-        aria-label="Seções financeiras"
-        className="inline-flex flex-wrap gap-1 rounded-xl p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)]"
-      >
-        {TABS.map((tab) => {
-          const Icon = tab.icon;
-          const selected = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              id={`finance-tab-${tab.id}`}
-              aria-selected={selected}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium cursor-pointer',
-                selected
-                  ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-xs'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-              )}
-            >
-              <Icon className="w-4 h-4" aria-hidden="true" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+      {/* Submodule Tabs — horizontally scrollable on narrow mobile/WebView screens */}
+      <div className="-mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto scrollbar-none">
+        <div
+          role="tablist"
+          aria-label="Seções financeiras"
+          className="inline-flex gap-1 rounded-xl p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] min-w-max"
+        >
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`finance-tab-${tab.id}`}
+                aria-selected={selected}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap',
+                  selected
+                    ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                )}
+              >
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {loading ? (

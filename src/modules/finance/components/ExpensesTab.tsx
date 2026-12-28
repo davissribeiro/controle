@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Receipt, Search, Trash2, X } from 'lucide-react';
+import { Link, useInRouterContext } from 'react-router-dom';
+import { Pencil, Plus, Receipt, Search, Trash2, Upload, X } from 'lucide-react';
 import type { FinanceExpense } from '@/core/types/entities';
 import {
   Badge,
@@ -33,6 +34,7 @@ export function ExpensesTab({
   onSave,
   onDelete,
 }: ExpensesTabProps) {
+  const inRouter = useInRouterContext();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -219,12 +221,23 @@ export function ExpensesTab({
           icon={Receipt}
           accent="amber"
           title="Nenhum gasto neste mês"
-          description="Registre seus gastos por categoria (predefinida ou livre) com observação opcional para acompanhar sua evolução."
+          description="Registre seus gastos por categoria (predefinida ou livre) com observação opcional, ou importe suas anotações em texto."
           action={
-            <Button onClick={openNew}>
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Registrar primeiro gasto</span>
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button onClick={openNew}>
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Registrar primeiro gasto</span>
+              </Button>
+              {inRouter ? (
+                <Link
+                  to="/dados?tab=finance"
+                  className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-medium border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                >
+                  <Upload className="w-4 h-4" aria-hidden="true" />
+                  <span>Importar arquivo</span>
+                </Link>
+              ) : null}
+            </div>
           }
         />
       ) : filtered.length === 0 ? (

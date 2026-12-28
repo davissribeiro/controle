@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Cloud,
   CloudOff,
+  Download,
   HardDrive,
   Home,
   LayoutGrid,
@@ -60,8 +61,22 @@ export function AppShell() {
         ? CloudOff
         : Cloud;
 
+  const syncIconClass = cn(
+    user && sync.state === 'synced' && 'text-emerald-600 dark:text-emerald-400',
+    sync.state === 'syncing' && 'animate-spin text-[var(--accent-primary)]',
+    sync.state === 'error' && 'text-[var(--danger-primary)]',
+  );
+
   return (
     <div className="min-h-dvh flex bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      {/* Skip to content link for keyboard & screen-reader users */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[var(--accent-primary)] focus:text-[var(--accent-primary-fg)] focus:text-sm focus:font-medium focus:shadow-lg"
+      >
+        Pular para o conteúdo principal
+      </a>
+
       {/* Desktop Sidebar */}
       <aside
         aria-label="Navegação principal"
@@ -139,6 +154,28 @@ export function AppShell() {
               </NavLink>
             );
           })}
+
+          <div className="pt-4 pb-1 px-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Ferramentas
+            </span>
+          </div>
+
+          <NavLink
+            to="/dados"
+            id="nav-desktop-data"
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium',
+                isActive
+                  ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]',
+              )
+            }
+          >
+            <Download className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            <span>Importar e Backup</span>
+          </NavLink>
         </nav>
 
         <div className="p-3 border-t border-[var(--border-subtle)] space-y-1">
@@ -148,12 +185,7 @@ export function AppShell() {
             className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
           >
             <SyncIcon
-              className={cn(
-                'w-3.5 h-3.5 shrink-0',
-                user && sync.state === 'synced' && 'text-emerald-600 dark:text-emerald-400',
-                sync.state === 'syncing' && 'animate-spin text-[var(--accent-primary)]',
-                sync.state === 'error' && 'text-[var(--danger-primary)]',
-              )}
+              className={cn('w-3.5 h-3.5 shrink-0', syncIconClass)}
               aria-hidden="true"
             />
             <span className="truncate">{syncLabel}</span>
@@ -185,9 +217,7 @@ export function AppShell() {
                   ? 'Mudar para tema claro'
                   : 'Mudar para tema escuro'
               }
-              title={
-                resolvedTheme === 'dark' ? 'Tema claro' : 'Tema escuro'
-              }
+              title={resolvedTheme === 'dark' ? 'Tema claro' : 'Tema escuro'}
               className="p-2.5 rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {resolvedTheme === 'dark' ? (
@@ -215,6 +245,18 @@ export function AppShell() {
             </div>
 
             <div className="flex items-center gap-1">
+              <Link
+                to="/configuracoes"
+                id="sync-status-mobile"
+                aria-label={syncLabel}
+                title={syncLabel}
+                className="p-2 rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-subtle)]"
+              >
+                <SyncIcon
+                  className={cn('w-4 h-4', syncIconClass)}
+                  aria-hidden="true"
+                />
+              </Link>
               <button
                 type="button"
                 id="theme-toggle-mobile"
@@ -252,8 +294,14 @@ export function AppShell() {
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 md:pb-10">
-          <Outlet />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 md:pb-10 outline-none"
+        >
+          <div key={location.pathname} className="animate-page-in">
+            <Outlet />
+          </div>
         </main>
 
         {/* Mobile Bottom Navigation */}
@@ -268,9 +316,9 @@ export function AppShell() {
               id="nav-mobile-home"
               className={({ isActive }) =>
                 cn(
-                  'flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium rounded-xl my-1',
+                  'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium rounded-xl my-1.5',
                   isActive
-                    ? 'text-[var(--accent-primary)]'
+                    ? 'text-[var(--accent-primary)] bg-[var(--accent-soft)]/70'
                     : 'text-[var(--text-muted)]',
                 )
               }
@@ -289,8 +337,10 @@ export function AppShell() {
                   id={`nav-mobile-${mod.id}`}
                   className={({ isActive }) =>
                     cn(
-                      'flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium rounded-xl my-1 min-w-0',
-                      isActive ? accent.activeNav : 'text-[var(--text-muted)]',
+                      'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium rounded-xl my-1.5 min-w-0',
+                      isActive
+                        ? `${accent.activeNav} bg-[var(--surface-subtle)]`
+                        : 'text-[var(--text-muted)]',
                     )
                   }
                 >

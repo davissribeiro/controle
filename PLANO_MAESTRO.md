@@ -14,7 +14,7 @@
 | 6 | 4 | [x] | Estatísticas financeiras e visão consolidada | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5 |
 | 7 | 4 | [x] | Importadores (Saúde e Financeiro) e backup local JSON | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 8 | 5 | [x] | Sincronização em nuvem, autenticação e backup automático | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
-| 9 | 6 | [ ] | Refinamento de UI/UX, responsividade e estados vazios | Intermediária | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Gemini 4 Hydrogen |
+| 9 | 6 | [x] | Refinamento de UI/UX, responsividade e estados vazios | Intermediária | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Gemini 4 Hydrogen |
 | 10 | 7 | [ ] | Empacotamento PWA + Capacitor, notificações nativas e documentação final | Intermediária | **Gemini 4 Hydrogen** | - |
 
 ## Detalhamento
@@ -138,8 +138,8 @@
 - Placares: FrontierCode-AA 2.0: Claude Sonnet 5.5 41.9 (max), Gemini Helium 40.2 (xhigh) | LiveBench 2.0 · Coding: Gemini 4 Carbon 83.3, Claude Opus 5.5 79.3, Gemini 4 Neon 79 | Artificial Analysis Coding Agent Index v2.1: Gemini 4 Neon 59 (xhigh), Gemini 4 Carbon 55 (high), Gemini 4 Hydrogen 52 (xhigh)
 - Avisos: Alguns placares de código não mediram todos os modelos dentro do Antigravity
 
-## [ ] Etapa 9: Refinamento de UI/UX, responsividade e estados vazios
-- Situação: Não iniciada
+## [x] Etapa 9: Refinamento de UI/UX, responsividade e estados vazios
+- Situação: Concluída
 - Depende de: etapa 6, etapa 7, etapa 8
 - Objetivo: Revisar hierarquia visual, estados vazios (já que o app começa limpo), atalhos rápidos para importar/criar registros, acessibilidade, modo claro/escuro e consistência entre desktop, celular e WebView.
 - Entrega verificável: Telas principais polidas e responsivas em mobile e desktop, bom contraste e navegação fluida.

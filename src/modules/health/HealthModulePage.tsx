@@ -288,12 +288,23 @@ export function HealthModulePage() {
           icon={Scale}
           accent="emerald"
           title="Nenhum registro de saúde ainda"
-          description="Comece anotando peso, sono, refeições e exercício de hoje. Em breve você também poderá importar todo o seu histórico em texto."
+          description="Comece anotando peso, sono, refeições e exercício de hoje, ou importe seu histórico em texto com pré-visualização."
           action={
-            <Button onClick={() => openNewForm(getTodayIsoDate())}>
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Criar primeiro registro</span>
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button onClick={() => openNewForm(getTodayIsoDate())}>
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Criar primeiro registro</span>
+              </Button>
+              {inRouter ? (
+                <Link
+                  to="/dados?tab=health"
+                  className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-medium border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                >
+                  <Upload className="w-4 h-4" aria-hidden="true" />
+                  <span>Importar histórico</span>
+                </Link>
+              ) : null}
+            </div>
           }
         />
       ) : (
