@@ -20,6 +20,7 @@ import type {
   FinanceSettlementItem,
   FinanceSettlementPerson,
 } from '@/core/types/entities';
+import { subscribeStorageChanges } from '@/core/storage/events';
 import { Button, Card, PageHeader, cn } from '@/components/ui/primitives';
 import {
   financeRepository,
@@ -124,6 +125,11 @@ export function FinanceModulePage() {
 
   useEffect(() => {
     void loadData(monthKey);
+    return subscribeStorageChanges((ev) => {
+      if (ev.source === 'remote' && ev.storeName.startsWith('finance_')) {
+        void loadData(monthKey);
+      }
+    });
   }, [loadData, monthKey]);
 
   const expenses = useMemo(

@@ -5,6 +5,7 @@ import {
   PreferencesProvider,
   usePreferences,
 } from '@/core/preferences/PreferencesContext';
+import { SyncProvider } from '@/core/sync/SyncContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { HomePage } from '@/pages/HomePage';
 import { SettingsPage } from '@/pages/SettingsPage';
@@ -43,9 +44,11 @@ export function AppRoutes() {
 export function App() {
   return (
     <PreferencesProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+      <SyncProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </SyncProvider>
     </PreferencesProvider>
   );
 }

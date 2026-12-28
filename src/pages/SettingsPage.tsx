@@ -2,18 +2,25 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Cloud,
+  CloudOff,
   Download,
+  ExternalLink,
+  LogIn,
+  LogOut,
   Monitor,
   Moon,
+  RefreshCw,
   Sun,
   Upload,
   type LucideIcon,
 } from 'lucide-react';
 import { moduleRegistry } from '@/core/modules/registry';
 import { usePreferences } from '@/core/preferences/PreferencesContext';
+import { useSync } from '@/core/sync/SyncContext';
 import type { ThemeMode } from '@/core/types/entities';
 import {
   Badge,
+  Button,
   Card,
   MODULE_ACCENT_STYLES,
   PageHeader,
@@ -33,6 +40,17 @@ const THEME_OPTIONS: Array<{
 export function SettingsPage() {
   const { preferences, setTheme, toggleModule, isModuleEnabled } =
     usePreferences();
+  const {
+    configured,
+    user,
+    signingIn,
+    authError,
+    standaloneAuthUrl,
+    sync,
+    signInWithGoogle,
+    signOut,
+    syncNow,
+  } = useSync();
 
   const allModules = useMemo(() => moduleRegistry.getAll(), []);
 
@@ -40,7 +58,7 @@ export function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Configurações"
-        description="Ajuste a aparência e escolha quais áreas ficam ativas na sua navegação."
+        description="Ajuste a aparência, escolha as áreas ativas e configure backup ou sincronização opcional."
       />
 
       {/* Appearance */}
@@ -153,7 +171,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      {/* Data & Sync */}
+      {/* Data & Cloud Sync */}
       <div className="grid gap-4 sm:grid-cols-2">
         <Card className="space-y-3">
           <div className="flex items-center justify-between">
@@ -194,17 +212,129 @@ export function SettingsPage() {
           </div>
         </Card>
 
-        <Card className="space-y-2.5">
-          <div className="flex items-center justify-between">
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-              <Cloud className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              {user && sync.state !== 'error' ? (
+                <Cloud className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              ) : (
+                <CloudOff className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
+              )}
               <span>Sincronização na nuvem</span>
             </div>
-            <Badge>Modo local</Badge>
+            <Badge
+              tone={
+                user
+                  ? sync.state === 'error'
+                    ? 'rose'
+                    : sync.state === 'offline'
+                      ? 'amber'
+                      : 'emerald'
+                  : 'neutral'
+              }
+            >
+              {user
+                ? sync.state === 'syncing'
+                  ? 'Sincronizando'
+                  : sync.state === 'offline'
+                    ? 'Offline'
+                    : sync.state === 'error'
+                      ? 'Erro'
+                      : 'Ativa'
+                : 'Modo local'}
+            </Badge>
           </div>
-          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            Seus registros ficam salvos no dispositivo. A sincronização opcional entre web e celular será ativada na etapa de nuvem.
-          </p>
+
+          {user ? (
+            <div className="space-y-3">
+              <div className="rounded-xl bg-[var(--surface-canvas)] border border-[var(--border-subtle)] p-3 space-y-1 text-xs">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  {user.displayName || 'Conta conectada'}
+                </p>
+                {user.email ? (
+                  <p className="text-[var(--text-secondary)]">{user.email}</p>
+                ) : null}
+                <p className="text-[var(--text-muted)]">
+                  {sync.lastSyncedAt
+                    ? `Última sincronização: ${new Date(sync.lastSyncedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                    : 'Aguardando primeira sincronização'}
+                  {sync.pendingCount > 0
+                    ? ` · ${sync.pendingCount} pendentes`
+                    : ''}
+                </p>
+              </div>
+
+              {sync.errorMessage ? (
+                <p role="alert" className="text-xs text-[var(--danger-primary)]">
+                  {sync.errorMessage}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  id="settings-sync-now-btn"
+                  disabled={sync.state === 'syncing'}
+                  onClick={syncNow}
+                >
+                  <RefreshCw
+                    className={cn(
+                      'w-3.5 h-3.5',
+                      sync.state === 'syncing' && 'animate-spin',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>Sincronizar agora</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  id="settings-signout-btn"
+                  onClick={signOut}
+                >
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sair (manter dados locais)</span>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                Opcional: entre com sua conta Google para manter backup automático e sincronizar seus registros entre web e celular.
+              </p>
+
+              {authError ? (
+                <p role="alert" className="text-xs text-[var(--danger-primary)]">
+                  {authError}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  id="settings-google-signin-btn"
+                  disabled={!configured || signingIn}
+                  onClick={signInWithGoogle}
+                >
+                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{signingIn ? 'Conectando...' : 'Entrar com Google'}</span>
+                </Button>
+
+                {standaloneAuthUrl ? (
+                  <a
+                    href={standaloneAuthUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Abrir no navegador para entrar</span>
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          )}
         </Card>
       </div>
     </div>

@@ -1,0 +1,326 @@
+rules_version = '2';
+
+// Assumed Data Model (all 10 flat top-level per-user collections, docId: "{ownerId}_{localId}"):
+// Common fields on every doc: id (string <= 180, immutable), ownerId (string == auth.uid, immutable),
+//   createdAt (string <= 64, immutable), updatedAt (string <= 64), deletedAt (optional null or string <= 64),
+//   syncStatus ('local' | 'pending' | 'synced'), schemaVersion (number 1..100).
+// - health_entries: + date (YYYY-MM-DD), meals (map 4 keys), exercise (map), optional weightKg, weightNote, sleepStart, sleepEnd, sleepMinutes, sleepNote.
+// - appointments: + title (string <= 200), date (YYYY-MM-DD), time (string <= 10), startAt (string <= 64), reminders (list <= 20), optional notes (<= 2000), completed (bool).
+// - finance_expenses: + month (YYYY-MM), amount (number >= 0), category (string <= 120), optional date, note (<= 500), installmentsTotal, installmentCurrent.
+// - finance_categories: + name (string <= 120), isCustom (bool), optional color (<= 32).
+// - finance_bills: + name (string <= 160), active (bool), optional dueDay (1..31), defaultAmount (>= 0), linkedPersonId, note (<= 500).
+// - finance_bill_checks: + billId (string <= 160), month (YYYY-MM), paid (bool), optional paidAt, amountPaid.
+// - finance_recurring: + name (string <= 160), amount (>= 0), frequency ('monthly'|'quarterly'|'annual'), active (bool), optional billingDay, billingMonth, nextDueDate, note.
+// - finance_settlement_people: + name (string <= 120), settlementDayMin (1..31), settlementDayMax (1..31), active (bool), optional allowanceAmount, allowanceLabel, linkedBillId.
+// - finance_settlement_items: + personId (string <= 128), month (YYYY-MM), direction ('credit'|'debit'), amount (>= 0), description (string <= 300), settled (bool), optional occurredOn, installmentsRemaining, installmentsTotal, seriesId.
+// - finance_investments: + month (YYYY-MM), recordedAt (string <= 64), entries (list <= 200), optional note (<= 500).
+//
+// Access Matrix (identical single-owner least-privilege policy across all 10 collections):
+// - get, list, delete: owner only (isAuthenticated() && resource.data.ownerId == request.auth.uid)
+// - create: owner only (isAuthenticated() && request.resource.data.ownerId == request.auth.uid && docId prefixed by auth.uid + '_' && strict isValidX validator)
+// - update: owner only (isAuthenticated() && resource.data.ownerId == request.auth.uid && immutable ['id', 'ownerId', 'createdAt'] unchanged && strict isValidX validator)
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function isCreatingOwnDoc(docId) {
+      return isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && docId.size() <= 320
+        && docId.matches('^' + request.auth.uid + '_.*');
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data)
+        || data[key] == null
+        || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data)
+        || data[key] == null
+        || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] == null || data[key] is bool;
+    }
+
+    function isValidDateStr(s) {
+      return s is string && s.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidMonthStr(s) {
+      return s is string && s.matches('^\\d{4}-\\d{2}$');
+    }
+
+    function hasValidCommonSyncFields(data) {
+      return data.id is string && data.id.size() >= 1 && data.id.size() <= 180
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64
+        && isOptionalString(data, 'deletedAt', 64)
+        && data.syncStatus is string && data.syncStatus in ['local', 'pending', 'synced']
+        && data.schemaVersion is number && data.schemaVersion >= 1 && data.schemaVersion <= 100;
+    }
+
+    function isValidMealEntry(m) {
+      return m is map
+        && m.keys().hasAll(['text', 'skipped'])
+        && m.keys().hasOnly(['text', 'skipped'])
+        && m.text is string && m.text.size() <= 1000
+        && m.skipped is bool;
+    }
+
+    function isValidHealthEntry(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'date', 'meals', 'exercise', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'date', 'weightKg', 'weightNote',
+          'sleepStart', 'sleepEnd', 'sleepMinutes', 'sleepNote',
+          'meals', 'exercise', 'createdAt', 'updatedAt', 'deletedAt',
+          'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && isValidDateStr(data.date)
+        && isOptionalNumber(data, 'weightKg', 0, 500)
+        && isOptionalString(data, 'weightNote', 500)
+        && isOptionalString(data, 'sleepStart', 10)
+        && isOptionalString(data, 'sleepEnd', 10)
+        && isOptionalNumber(data, 'sleepMinutes', 0, 1440)
+        && isOptionalString(data, 'sleepNote', 500)
+        && data.meals is map
+        && data.meals.keys().hasAll(['morning', 'lunch', 'afternoon', 'night'])
+        && data.meals.keys().hasOnly(['morning', 'lunch', 'afternoon', 'night'])
+        && isValidMealEntry(data.meals.morning)
+        && isValidMealEntry(data.meals.lunch)
+        && isValidMealEntry(data.meals.afternoon)
+        && isValidMealEntry(data.meals.night)
+        && data.exercise is map
+        && data.exercise.keys().hasAll(['isRest', 'activities'])
+        && data.exercise.keys().hasOnly(['isRest', 'activities', 'note'])
+        && data.exercise.isRest is bool
+        && data.exercise.activities is list && data.exercise.activities.size() <= 20
+        && isOptionalString(data.exercise, 'note', 500);
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'date', 'time', 'startAt', 'reminders', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'date', 'time', 'startAt',
+          'notes', 'reminders', 'completed',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && isValidDateStr(data.date)
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 10
+        && data.startAt is string && data.startAt.size() >= 1 && data.startAt.size() <= 64
+        && isOptionalString(data, 'notes', 2000)
+        && data.reminders is list && data.reminders.size() <= 20
+        && isOptionalBool(data, 'completed');
+    }
+
+    function isValidFinanceExpense(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'month', 'amount', 'category', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'month', 'date', 'amount', 'category', 'note',
+          'installmentsTotal', 'installmentCurrent',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && isValidMonthStr(data.month)
+        && isOptionalString(data, 'date', 20)
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 120
+        && isOptionalString(data, 'note', 500)
+        && isOptionalNumber(data, 'installmentsTotal', 1, 240)
+        && isOptionalNumber(data, 'installmentCurrent', 1, 240);
+    }
+
+    function isValidFinanceCategory(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'isCustom', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'isCustom', 'color',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.isCustom is bool
+        && isOptionalString(data, 'color', 32);
+    }
+
+    function isValidFinanceBill(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'active', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'dueDay', 'defaultAmount', 'linkedPersonId', 'active', 'note',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && isOptionalNumber(data, 'dueDay', 1, 31)
+        && isOptionalNumber(data, 'defaultAmount', 0, 100000000)
+        && isOptionalString(data, 'linkedPersonId', 128)
+        && data.active is bool
+        && isOptionalString(data, 'note', 500);
+    }
+
+    function isValidFinanceBillCheck(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'billId', 'month', 'paid', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'billId', 'month', 'paid', 'paidAt', 'amountPaid',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && data.billId is string && data.billId.size() >= 1 && data.billId.size() <= 160
+        && isValidMonthStr(data.month)
+        && data.paid is bool
+        && isOptionalString(data, 'paidAt', 64)
+        && isOptionalNumber(data, 'amountPaid', 0, 100000000);
+    }
+
+    function isValidFinanceRecurring(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'amount', 'frequency', 'active', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'amount', 'frequency', 'billingDay', 'billingMonth',
+          'nextDueDate', 'note', 'active',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && data.frequency is string && data.frequency in ['monthly', 'quarterly', 'annual']
+        && isOptionalNumber(data, 'billingDay', 1, 31)
+        && isOptionalNumber(data, 'billingMonth', 1, 12)
+        && isOptionalString(data, 'nextDueDate', 32)
+        && isOptionalString(data, 'note', 500)
+        && data.active is bool;
+    }
+
+    function isValidSettlementPerson(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'settlementDayMin', 'settlementDayMax', 'active', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'settlementDayMin', 'settlementDayMax',
+          'allowanceAmount', 'allowanceLabel', 'linkedBillId', 'active',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.settlementDayMin is number && data.settlementDayMin >= 1 && data.settlementDayMin <= 31
+        && data.settlementDayMax is number && data.settlementDayMax >= 1 && data.settlementDayMax <= 31
+        && isOptionalNumber(data, 'allowanceAmount', -100000000, 100000000)
+        && isOptionalString(data, 'allowanceLabel', 120)
+        && isOptionalString(data, 'linkedBillId', 128)
+        && data.active is bool;
+    }
+
+    function isValidSettlementItem(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'personId', 'month', 'direction', 'amount', 'description', 'settled', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'personId', 'month', 'direction', 'amount', 'description',
+          'occurredOn', 'installmentsRemaining', 'installmentsTotal', 'seriesId', 'settled',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && data.personId is string && data.personId.size() >= 1 && data.personId.size() <= 128
+        && isValidMonthStr(data.month)
+        && data.direction is string && data.direction in ['credit', 'debit']
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 300
+        && isOptionalString(data, 'occurredOn', 20)
+        && isOptionalNumber(data, 'installmentsRemaining', 1, 240)
+        && isOptionalNumber(data, 'installmentsTotal', 1, 240)
+        && isOptionalString(data, 'seriesId', 128)
+        && data.settled is bool;
+    }
+
+    function isValidInvestmentSnapshot(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'month', 'recordedAt', 'entries', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'month', 'recordedAt', 'entries', 'note',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && isValidMonthStr(data.month)
+        && data.recordedAt is string && data.recordedAt.size() >= 1 && data.recordedAt.size() <= 64
+        && data.entries is list && data.entries.size() <= 200
+        && isOptionalString(data, 'note', 500);
+    }
+
+    match /health_entries/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidHealthEntry(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidHealthEntry(request.resource.data);
+    }
+
+    match /appointments/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidAppointment(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidAppointment(request.resource.data);
+    }
+
+    match /finance_expenses/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidFinanceExpense(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidFinanceExpense(request.resource.data);
+    }
+
+    match /finance_categories/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidFinanceCategory(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidFinanceCategory(request.resource.data);
+    }
+
+    match /finance_bills/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidFinanceBill(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidFinanceBill(request.resource.data);
+    }
+
+    match /finance_bill_checks/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidFinanceBillCheck(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidFinanceBillCheck(request.resource.data);
+    }
+
+    match /finance_recurring/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidFinanceRecurring(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidFinanceRecurring(request.resource.data);
+    }
+
+    match /finance_settlement_people/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidSettlementPerson(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidSettlementPerson(request.resource.data);
+    }
+
+    match /finance_settlement_items/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidSettlementItem(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidSettlementItem(request.resource.data);
+    }
+
+    match /finance_investments/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidInvestmentSnapshot(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidInvestmentSnapshot(request.resource.data);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

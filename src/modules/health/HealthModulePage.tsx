@@ -15,6 +15,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import type { HealthEntry } from '@/core/types/entities';
+import { subscribeStorageChanges } from '@/core/storage/events';
 import {
   Badge,
   Button,
@@ -74,6 +75,11 @@ export function HealthModulePage() {
 
   useEffect(() => {
     void loadEntries();
+    return subscribeStorageChanges((ev) => {
+      if (ev.source === 'remote' && ev.storeName === 'health_entries') {
+        void loadEntries();
+      }
+    });
   }, [loadEntries]);
 
   const periodEntries = useMemo(

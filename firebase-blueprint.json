@@ -1,0 +1,250 @@
+{
+  "entities": {
+    "HealthEntry": {
+      "title": "HealthEntry",
+      "description": "Daily health log with weight, sleep, meals, and exercise.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "weightKg": { "type": "number" },
+        "weightNote": { "type": "string", "maxLength": 500 },
+        "sleepStart": { "type": "string", "maxLength": 10 },
+        "sleepEnd": { "type": "string", "maxLength": 10 },
+        "sleepMinutes": { "type": "number" },
+        "sleepNote": { "type": "string", "maxLength": 500 },
+        "meals": { "type": "object" },
+        "exercise": { "type": "object" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "date", "meals", "exercise", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Scheduled calendar appointment with notes and configurable reminders.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "time": { "type": "string", "maxLength": 10 },
+        "startAt": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "reminders": { "type": "array" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "title", "date", "time", "startAt", "reminders", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "FinanceExpense": {
+      "title": "FinanceExpense",
+      "description": "Monthly personal expense entry with category and optional note.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "month": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "month", "amount", "category", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "FinanceCategory": {
+      "title": "FinanceCategory",
+      "description": "User-created custom expense category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "isCustom": { "type": "boolean" },
+        "color": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "name", "isCustom", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "FinanceBill": {
+      "title": "FinanceBill",
+      "description": "Fixed monthly bill definition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "dueDay": { "type": "number" },
+        "defaultAmount": { "type": "number" },
+        "linkedPersonId": { "type": "string", "maxLength": 128 },
+        "active": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "name", "active", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "FinanceBillCheck": {
+      "title": "FinanceBillCheck",
+      "description": "Monthly payment status record for a bill or settlement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 180 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "billId": { "type": "string", "maxLength": 160 },
+        "month": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+        "paid": { "type": "boolean" },
+        "paidAt": { "type": "string", "maxLength": 64 },
+        "amountPaid": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "billId", "month", "paid", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "FinanceRecurringItem": {
+      "title": "FinanceRecurringItem",
+      "description": "Monthly, quarterly, or annual recurring subscription.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "amount": { "type": "number" },
+        "frequency": { "type": "string", "maxLength": 32 },
+        "billingDay": { "type": "number" },
+        "billingMonth": { "type": "number" },
+        "nextDueDate": { "type": "string", "maxLength": 32 },
+        "note": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "name", "amount", "frequency", "active", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "FinanceSettlementPerson": {
+      "title": "FinanceSettlementPerson",
+      "description": "Configurable person for monthly family settlements.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "settlementDayMin": { "type": "number" },
+        "settlementDayMax": { "type": "number" },
+        "allowanceAmount": { "type": "number" },
+        "allowanceLabel": { "type": "string", "maxLength": 120 },
+        "linkedBillId": { "type": "string", "maxLength": 128 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "name", "settlementDayMin", "settlementDayMax", "active", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "FinanceSettlementItem": {
+      "title": "FinanceSettlementItem",
+      "description": "Credit or debit line item in a monthly settlement with optional installments.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "personId": { "type": "string", "maxLength": 128 },
+        "month": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+        "direction": { "type": "string", "maxLength": 16 },
+        "amount": { "type": "number" },
+        "description": { "type": "string", "maxLength": 300 },
+        "occurredOn": { "type": "string", "maxLength": 20 },
+        "installmentsRemaining": { "type": "number" },
+        "installmentsTotal": { "type": "number" },
+        "seriesId": { "type": "string", "maxLength": 128 },
+        "settled": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "personId", "month", "direction", "amount", "description", "settled", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "FinanceInvestmentSnapshot": {
+      "title": "FinanceInvestmentSnapshot",
+      "description": "Monthly patrimony snapshot grouped by investment category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "month": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+        "recordedAt": { "type": "string", "maxLength": 64 },
+        "entries": { "type": "array" },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "month", "recordedAt", "entries", "createdAt", "updatedAt", "schemaVersion"]
+    }
+  },
+  "firestore": {
+    "/health_entries/{docId}": {
+      "schema": "HealthEntry",
+      "description": "Per-user daily health records."
+    },
+    "/appointments/{docId}": {
+      "schema": "Appointment",
+      "description": "Per-user calendar appointments and reminders."
+    },
+    "/finance_expenses/{docId}": {
+      "schema": "FinanceExpense",
+      "description": "Per-user monthly expenses."
+    },
+    "/finance_categories/{docId}": {
+      "schema": "FinanceCategory",
+      "description": "Per-user custom expense categories."
+    },
+    "/finance_bills/{docId}": {
+      "schema": "FinanceBill",
+      "description": "Per-user fixed monthly bills."
+    },
+    "/finance_bill_checks/{docId}": {
+      "schema": "FinanceBillCheck",
+      "description": "Per-user monthly bill and settlement payment checks."
+    },
+    "/finance_recurring/{docId}": {
+      "schema": "FinanceRecurringItem",
+      "description": "Per-user recurring subscriptions."
+    },
+    "/finance_settlement_people/{docId}": {
+      "schema": "FinanceSettlementPerson",
+      "description": "Per-user settlement contacts."
+    },
+    "/finance_settlement_items/{docId}": {
+      "schema": "FinanceSettlementItem",
+      "description": "Per-user monthly settlement items and installments."
+    },
+    "/finance_investments/{docId}": {
+      "schema": "FinanceInvestmentSnapshot",
+      "description": "Per-user monthly investment snapshots."
+    }
+  }
+}

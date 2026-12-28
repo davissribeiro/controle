@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { Appointment } from '@/core/types/entities';
+import { subscribeStorageChanges } from '@/core/storage/events';
 import type { NotificationPermissionState } from '@/core/notifications/types';
 import { webNotificationScheduler } from '@/core/notifications/webScheduler';
 import {
@@ -71,6 +72,11 @@ export function AppointmentsModulePage() {
       .getPermission()
       .then(setPermission)
       .catch(() => setPermission('unsupported'));
+    return subscribeStorageChanges((ev) => {
+      if (ev.source === 'remote' && ev.storeName === 'appointments') {
+        void loadAppointments();
+      }
+    });
   }, [loadAppointments]);
 
   const handleRequestNotifications = async () => {

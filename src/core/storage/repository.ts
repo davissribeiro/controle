@@ -1,4 +1,5 @@
 import { openControleDB } from './db';
+import { emitStorageChange } from './events';
 import type {
   DomainEntityMap,
   DomainStoreName,
@@ -58,6 +59,7 @@ export function createRepository<S extends DomainStoreName>(
       } as Entity;
 
       await db.put(storeName, record);
+      emitStorageChange({ storeName, recordId: record.id, source: 'local' });
       return record;
     },
 
@@ -69,6 +71,7 @@ export function createRepository<S extends DomainStoreName>(
         syncStatus: record.ownerId ? 'pending' : 'local',
       } as Entity;
       await db.put(storeName, updated);
+      emitStorageChange({ storeName, recordId: updated.id, source: 'local' });
       return updated;
     },
 
@@ -90,6 +93,7 @@ export function createRepository<S extends DomainStoreName>(
       } as Entity;
 
       await db.put(storeName, updated);
+      emitStorageChange({ storeName, recordId: updated.id, source: 'local' });
       return updated;
     },
 
@@ -125,6 +129,7 @@ export function createRepository<S extends DomainStoreName>(
       } as Entity;
 
       await db.put(storeName, deleted);
+      emitStorageChange({ storeName, recordId: id, source: 'local' });
       return true;
     },
 

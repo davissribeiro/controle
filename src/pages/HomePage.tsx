@@ -4,6 +4,7 @@ import { ArrowRight, Settings2, Sparkles } from 'lucide-react';
 import { moduleRegistry } from '@/core/modules/registry';
 import { usePreferences } from '@/core/preferences/PreferencesContext';
 import { openControleDB } from '@/core/storage/db';
+import { subscribeStorageChanges } from '@/core/storage/events';
 import {
   Card,
   EmptyState,
@@ -47,8 +48,14 @@ export function HomePage() {
     loadCounts().catch(() => {
       // Ignore count failures gracefully
     });
+    const unsub = subscribeStorageChanges((ev) => {
+      if (ev.source === 'remote') {
+        loadCounts().catch(() => {});
+      }
+    });
     return () => {
       active = false;
+      unsub();
     };
   }, [enabledModules]);
 

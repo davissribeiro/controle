@@ -1,19 +1,24 @@
 import { useMemo } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
+  Cloud,
+  CloudOff,
   HardDrive,
   Home,
   LayoutGrid,
   Moon,
+  RefreshCw,
   Settings,
   Sun,
 } from 'lucide-react';
 import { moduleRegistry } from '@/core/modules/registry';
 import { usePreferences } from '@/core/preferences/PreferencesContext';
+import { useSync } from '@/core/sync/SyncContext';
 import { cn, MODULE_ACCENT_STYLES } from '@/components/ui/primitives';
 
 export function AppShell() {
   const { preferences, resolvedTheme, setTheme } = usePreferences();
+  const { user, sync } = useSync();
   const location = useLocation();
 
   const enabledModules = useMemo(
@@ -29,11 +34,31 @@ export function AppShell() {
   const mobileTitle =
     location.pathname === '/configuracoes'
       ? 'Configurações'
-      : activeModule?.name ?? 'Controle';
+      : location.pathname === '/dados'
+        ? 'Importação e Backup'
+        : activeModule?.name ?? 'Controle';
 
   const toggleLightDark = () => {
     setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
   };
+
+  const syncLabel = !user
+    ? 'Dados salvos no dispositivo'
+    : sync.state === 'syncing'
+      ? 'Sincronizando...'
+      : sync.state === 'offline'
+        ? 'Offline (na fila)'
+        : sync.state === 'error'
+          ? 'Erro ao sincronizar'
+          : 'Sincronizado na nuvem';
+
+  const SyncIcon = !user
+    ? HardDrive
+    : sync.state === 'syncing'
+      ? RefreshCw
+      : sync.state === 'offline' || sync.state === 'error'
+        ? CloudOff
+        : Cloud;
 
   return (
     <div className="min-h-dvh flex bg-[var(--surface-canvas)] text-[var(--text-primary)]">
@@ -117,10 +142,22 @@ export function AppShell() {
         </nav>
 
         <div className="p-3 border-t border-[var(--border-subtle)] space-y-1">
-          <div className="flex items-center gap-2 px-3 py-2 text-xs text-[var(--text-muted)]">
-            <HardDrive className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Dados salvos no dispositivo</span>
-          </div>
+          <Link
+            to="/configuracoes"
+            id="sync-status-desktop"
+            className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+          >
+            <SyncIcon
+              className={cn(
+                'w-3.5 h-3.5 shrink-0',
+                user && sync.state === 'synced' && 'text-emerald-600 dark:text-emerald-400',
+                sync.state === 'syncing' && 'animate-spin text-[var(--accent-primary)]',
+                sync.state === 'error' && 'text-[var(--danger-primary)]',
+              )}
+              aria-hidden="true"
+            />
+            <span className="truncate">{syncLabel}</span>
+          </Link>
 
           <div className="flex items-center gap-1">
             <NavLink

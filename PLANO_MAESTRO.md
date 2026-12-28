@@ -13,7 +13,7 @@
 | 5 | 3 | [x] | Financeiro — Acertos Familiares e Investimentos com PIN/Padrão | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 6 | 4 | [x] | Estatísticas financeiras e visão consolidada | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5 |
 | 7 | 4 | [x] | Importadores (Saúde e Financeiro) e backup local JSON | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
-| 8 | 5 | [ ] | Sincronização em nuvem, autenticação e backup automático | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
+| 8 | 5 | [x] | Sincronização em nuvem, autenticação e backup automático | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 9 | 6 | [ ] | Refinamento de UI/UX, responsividade e estados vazios | Intermediária | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Gemini 4 Hydrogen |
 | 10 | 7 | [ ] | Empacotamento PWA + Capacitor, notificações nativas e documentação final | Intermediária | **Gemini 4 Hydrogen** | - |
 
@@ -123,8 +123,8 @@
 - Placares: FrontierCode-AA 2.0: Claude Sonnet 5.5 41.9 (max), Gemini Helium 40.2 (xhigh) | LiveBench 2.0 · Coding: Gemini 4 Carbon 83.3, Claude Opus 5.5 79.3, Gemini 4 Neon 79 | Artificial Analysis Coding Agent Index v2.1: Gemini 4 Neon 59 (xhigh), Gemini 4 Carbon 55 (high), Gemini 4 Hydrogen 52 (xhigh)
 - Avisos: Alguns placares de código não mediram todos os modelos dentro do Antigravity
 
-## [ ] Etapa 8: Sincronização em nuvem, autenticação e backup automático
-- Situação: Não iniciada
+## [x] Etapa 8: Sincronização em nuvem, autenticação e backup automático
+- Situação: Concluída
 - Depende de: etapa 2, etapa 3, etapa 4, etapa 5, etapa 7
 - Objetivo: Implementar camada de nuvem e autenticação (Firebase Auth + Cloud Firestore com cache offline e regras de segurança por `uid`, mantendo suporte a uso 100% local sem conta) para backup automático contínuo e sincronização entre web e app, com indicador de status e resolução segura de conflitos.
 - Entrega verificável: Login opcional, sincronia bidirecional em tempo real, regras de segurança documentadas/testadas e fluxo offline→online validado.

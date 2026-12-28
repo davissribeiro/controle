@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyBRslc1MAMe7IeDHECku3OMn5tVSzyYviM",
+  "appId": "1:454115785050:web:ab415b8abfc82386b75b63",
+  "authDomain": "acoustic-palace-93zd3.firebaseapp.com",
+  "messagingSenderId": "454115785050",
+  "projectId": "acoustic-palace-93zd3",
+  "projectNumber": "454115785050",
+  "storageBucket": "acoustic-palace-93zd3.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "controle-db"
+}
