@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   ListChecks,
@@ -41,13 +42,15 @@ import { BillsTab } from './components/BillsTab';
 import { RecurringTab } from './components/RecurringTab';
 import { SettlementsTab } from './components/SettlementsTab';
 import { InvestmentsTab } from './components/InvestmentsTab';
+import { FinanceStatsTab } from './components/FinanceStatsTab';
 
 type FinanceTab =
   | 'expenses'
   | 'bills'
   | 'recurring'
   | 'settlements'
-  | 'investments';
+  | 'investments'
+  | 'stats';
 
 const TABS: Array<{ id: FinanceTab; label: string; icon: typeof Receipt }> = [
   { id: 'expenses', label: 'Gastos', icon: Receipt },
@@ -55,6 +58,7 @@ const TABS: Array<{ id: FinanceTab; label: string; icon: typeof Receipt }> = [
   { id: 'recurring', label: 'Recorrentes', icon: Repeat },
   { id: 'settlements', label: 'Acertos', icon: Users },
   { id: 'investments', label: 'Investimentos', icon: Lock },
+  { id: 'stats', label: 'Estatísticas', icon: BarChart3 },
 ];
 
 export function FinanceModulePage() {
@@ -63,7 +67,7 @@ export function FinanceModulePage() {
   const [activeTab, setActiveTab] = useState<FinanceTab>('expenses');
   const [loading, setLoading] = useState(true);
 
-  const [expenses, setExpenses] = useState<FinanceExpense[]>([]);
+  const [allExpenses, setAllExpenses] = useState<FinanceExpense[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [bills, setBills] = useState<FinanceBill[]>([]);
   const [billChecks, setBillChecks] = useState<FinanceBillCheck[]>([]);
@@ -84,9 +88,9 @@ export function FinanceModulePage() {
   );
 
   const loadData = useCallback(async (targetMonth: string) => {
-    const [exp, cats, billList, checks, rec, ppl, sItems, snapshots] =
+    const [expAll, cats, billList, checks, rec, ppl, sItems, snapshots] =
       await Promise.all([
-        financeRepository.listExpensesByMonth(targetMonth),
+        financeRepository.listAllExpenses(),
         financeRepository.listCategories(),
         financeRepository.listBills(),
         financeRepository.listBillChecksByMonth(targetMonth),
@@ -104,7 +108,7 @@ export function FinanceModulePage() {
       }
     }
 
-    setExpenses(exp);
+    setAllExpenses(expAll);
     setCategories(cats);
     setBills(billList);
     setBillChecks(checks);
@@ -119,6 +123,18 @@ export function FinanceModulePage() {
   useEffect(() => {
     void loadData(monthKey);
   }, [loadData, monthKey]);
+
+  const expenses = useMemo(
+    () =>
+      allExpenses
+        .filter((e) => e.month === monthKey)
+        .sort((a, b) => {
+          const da = a.date ?? a.createdAt;
+          const db = b.date ?? b.createdAt;
+          return db.localeCompare(da);
+        }),
+    [allExpenses, monthKey],
+  );
 
   const currentSnapshot = useMemo(
     () => allSnapshots.find((s) => s.month === monthKey) ?? null,
@@ -228,7 +244,7 @@ export function FinanceModulePage() {
     <div className="space-y-6">
       <PageHeader
         title="Financeiro"
-        description="Gastos por categoria, contas mensais, recorrentes, acertos familiares e patrimônio protegido."
+        description="Gastos por categoria, contas mensais, recorrentes, acertos familiares, patrimônio e estatísticas."
         actions={
           <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1">
             <button
@@ -345,7 +361,7 @@ export function FinanceModulePage() {
           onDeleteItem={handleDeleteSettlementItem}
           onTogglePersonSettled={handleTogglePersonSettled}
         />
-      ) : (
+      ) : activeTab === 'investments' ? (
         <InvestmentsTab
           monthKey={monthKey}
           snapshot={currentSnapshot}
@@ -353,6 +369,14 @@ export function FinanceModulePage() {
           onSaveEntry={handleSaveInvestmentEntry}
           onDeleteEntry={handleDeleteInvestmentEntry}
           onCopyPreviousMonth={handleCopyPreviousInvestments}
+        />
+      ) : (
+        <FinanceStatsTab
+          monthKey={monthKey}
+          allExpenses={allExpenses}
+          recurringItems={recurringItems}
+          allSnapshots={allSnapshots}
+          onSelectMonth={setMonthKey}
         />
       )}
     </div>

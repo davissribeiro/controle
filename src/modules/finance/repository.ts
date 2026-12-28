@@ -91,6 +91,15 @@ export const financeRepository = {
   },
 
   /* ==================== Expenses ==================== */
+  async listAllExpenses(): Promise<FinanceExpense[]> {
+    const all = await expensesRepo.list();
+    return all.sort((a, b) => {
+      const da = a.date ?? a.month;
+      const db = b.date ?? b.month;
+      return db.localeCompare(da);
+    });
+  },
+
   async listExpensesByMonth(monthKey: string): Promise<FinanceExpense[]> {
     const all = await expensesRepo.list();
     return all

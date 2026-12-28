@@ -145,6 +145,7 @@ function PatternPad({
 }
 
 interface InvestmentsLockGateProps {
+  onUnlockedChange?: (unlocked: boolean) => void;
   children: (controls: {
     lockNow: () => void;
     openChangeLock: () => void;
@@ -152,7 +153,10 @@ interface InvestmentsLockGateProps {
   }) => ReactNode;
 }
 
-export function InvestmentsLockGate({ children }: InvestmentsLockGateProps) {
+export function InvestmentsLockGate({
+  onUnlockedChange,
+  children,
+}: InvestmentsLockGateProps) {
   const [config, setConfig] = useState<InvestmentsLockConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [unlocked, setUnlocked] = useState(false);
@@ -168,6 +172,10 @@ export function InvestmentsLockGate({ children }: InvestmentsLockGateProps) {
   const [patternNodes, setPatternNodes] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    onUnlockedChange?.(unlocked && !changingLock);
+  }, [unlocked, changingLock, onUnlockedChange]);
 
   useEffect(() => {
     let active = true;

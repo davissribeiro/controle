@@ -11,7 +11,7 @@
 | 3 | 2 | [x] | Módulo de Compromissos, calendário e lembretes configuráveis | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
 | 4 | 2 | [x] | Financeiro — Gastos, Contas Pessoais e Recorrentes | Intermediária | **Gemini Helium** | Gemini 4 Neon, Claude Sonnet 5.5, Gemini 4 Carbon |
 | 5 | 3 | [x] | Financeiro — Acertos Familiares e Investimentos com PIN/Padrão | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
-| 6 | 4 | [ ] | Estatísticas financeiras e visão consolidada | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5 |
+| 6 | 4 | [x] | Estatísticas financeiras e visão consolidada | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5 |
 | 7 | 4 | [ ] | Importadores (Saúde e Financeiro) e backup local JSON | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 8 | 5 | [ ] | Sincronização em nuvem, autenticação e backup automático | Complexa | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Claude Opus 5.5 |
 | 9 | 6 | [ ] | Refinamento de UI/UX, responsividade e estados vazios | Intermediária | **Gemini 4 Neon** | Claude Sonnet 5.5, Gemini 4 Carbon, Gemini 4 Hydrogen |
@@ -94,8 +94,8 @@
 - Placares: FrontierCode-AA 2.0: Claude Sonnet 5.5 41.9 (max), Gemini Helium 40.2 (xhigh) | LiveBench 2.0 · Coding: Gemini 4 Carbon 83.3, Claude Opus 5.5 79.3, Gemini 4 Neon 79 | Artificial Analysis Coding Agent Index v2.1: Gemini 4 Neon 59 (xhigh), Gemini 4 Carbon 55 (high), Gemini 4 Hydrogen 52 (xhigh)
 - Avisos: Alguns placares de código não mediram todos os modelos dentro do Antigravity
 
-## [ ] Etapa 6: Estatísticas financeiras e visão consolidada
-- Situação: Não iniciada
+## [x] Etapa 6: Estatísticas financeiras e visão consolidada
+- Situação: Concluída
 - Depende de: etapa 4, etapa 5
 - Objetivo: Implementar painel de estatísticas financeiras com evolução mensal de gastos e patrimônio, médias por categoria, comparativo mês a mês e exportação limpa de resumo para apoiar análises financeiras (inclusive com IA).
 - Entrega verificável: Painel financeiro com gráficos responsivos, filtros de período, exportação de resumo e testes dos cálculos de agregação.
