@@ -23,6 +23,7 @@ import {
   EmptyState,
   cn,
 } from '@/components/ui/primitives';
+import { shareSummaryText } from '@/core/platform/share';
 import { formatCurrencyBrl, parseCurrencyInput } from '../utils';
 import {
   computeSettlementSummary,
@@ -282,18 +283,14 @@ export function SettlementsTab({
   };
 
   const handleNativeShare = async () => {
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: activePerson ? `Acertos ${activePerson.name}` : 'Acertos',
-          text: shareText,
-        });
-        return;
-      } catch {
-        // User cancelled or share unsupported; fall back to copy
-      }
+    const outcome = await shareSummaryText({
+      title: activePerson ? `Acertos ${activePerson.name}` : 'Acertos',
+      text: shareText,
+    });
+    if (outcome === 'clipboard') {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     }
-    await handleCopyShareText();
   };
 
   const isSettled = activePerson

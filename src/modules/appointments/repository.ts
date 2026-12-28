@@ -1,5 +1,5 @@
 import { createRepository } from '@/core/storage/repository';
-import { webNotificationScheduler } from '@/core/notifications/webScheduler';
+import { notificationScheduler } from '@/core/notifications';
 import type { Appointment, AppointmentReminder } from '@/core/types/entities';
 import { buildStartAt } from './utils';
 
@@ -42,7 +42,7 @@ export const appointmentsRepository = {
       saved = await baseRepo.create(payload);
     }
 
-    await webNotificationScheduler.scheduleForAppointment(saved);
+    await notificationScheduler.scheduleForAppointment(saved);
     return saved;
   },
 
@@ -53,20 +53,20 @@ export const appointmentsRepository = {
       completed: !existing.completed,
     });
     if (updated) {
-      await webNotificationScheduler.scheduleForAppointment(updated);
+      await notificationScheduler.scheduleForAppointment(updated);
     }
     return updated;
   },
 
   async remove(id: string): Promise<boolean> {
     const ok = await baseRepo.softDelete(id);
-    await webNotificationScheduler.cancelForAppointment(id);
+    await notificationScheduler.cancelForAppointment(id);
     return ok;
   },
 
   async syncReminders(appointments: Appointment[]): Promise<void> {
     for (const appt of appointments) {
-      await webNotificationScheduler.scheduleForAppointment(appt);
+      await notificationScheduler.scheduleForAppointment(appt);
     }
   },
 };

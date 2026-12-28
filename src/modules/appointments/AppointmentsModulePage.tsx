@@ -14,7 +14,10 @@ import {
 import type { Appointment } from '@/core/types/entities';
 import { subscribeStorageChanges } from '@/core/storage/events';
 import type { NotificationPermissionState } from '@/core/notifications/types';
-import { webNotificationScheduler } from '@/core/notifications/webScheduler';
+import {
+  isNativeNotificationPlatform,
+  notificationScheduler,
+} from '@/core/notifications';
 import {
   Badge,
   Button,
@@ -40,6 +43,7 @@ type StatusFilter = 'pending' | 'all' | 'completed';
 export function AppointmentsModulePage() {
   const today = getTodayIsoDate();
   const nowDate = new Date();
+  const isNativeNotifications = isNativeNotificationPlatform();
 
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,7 +72,7 @@ export function AppointmentsModulePage() {
 
   useEffect(() => {
     void loadAppointments();
-    webNotificationScheduler
+    notificationScheduler
       .getPermission()
       .then(setPermission)
       .catch(() => setPermission('unsupported'));
@@ -80,7 +84,7 @@ export function AppointmentsModulePage() {
   }, [loadAppointments]);
 
   const handleRequestNotifications = async () => {
-    const result = await webNotificationScheduler.requestPermission();
+    const result = await notificationScheduler.requestPermission();
     setPermission(result);
     if (result === 'granted') {
       await appointmentsRepository.syncReminders(appointments);
@@ -335,17 +339,25 @@ export function AppointmentsModulePage() {
             className="self-start sm:self-auto"
           >
             <Bell className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-            <span>Ativar alertas no navegador</span>
+            <span>
+              {isNativeNotifications
+                ? 'Ativar notificações locais'
+                : 'Ativar alertas no navegador'}
+            </span>
           </Button>
         ) : permission === 'granted' ? (
           <Badge tone="sky">
             <Bell className="w-3 h-3" aria-hidden="true" />
-            Alertas ativos com aba aberta
+            {isNativeNotifications
+              ? 'Notificações locais ativas'
+              : 'Alertas ativos com aba aberta'}
           </Badge>
         ) : permission === 'denied' ? (
           <Badge>
             <BellOff className="w-3 h-3" aria-hidden="true" />
-            Alertas bloqueados no navegador
+            {isNativeNotifications
+              ? 'Notificações desativadas no sistema'
+              : 'Alertas bloqueados no navegador'}
           </Badge>
         ) : null}
       </div>

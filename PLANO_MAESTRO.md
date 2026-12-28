@@ -152,8 +152,8 @@
 - Alternativas: Claude Sonnet 5.5, Gemini 4 Carbon, Gemini 4 Hydrogen
 - Placares: LiveBench 2.0 · Design: Claude Opus 5.5 84.5, Gemini 4 Neon 81.7, Claude Sonnet 5.5 81.3 | Reference-Based Design: Claude Opus 5.5 1843 (max), Claude Sonnet 5.5 1825 (xhigh), Gemini 4 Carbon 1807 (high) | WebDev Arena: Claude Opus 5.5 1819 (max), Claude Sonnet 5.5 1771 (xhigh), Gemini 4 Neon 1759 (xhigh)
 
-## [ ] Etapa 10: Empacotamento PWA + Capacitor, notificações nativas e documentação final
-- Situação: Não iniciada
+## [x] Etapa 10: Empacotamento PWA + Capacitor, notificações nativas e documentação final
+- Situação: Concluída
 - Depende de: etapa 3, etapa 8, etapa 9
 - Objetivo: Configurar manifest/service worker PWA para web e projeto Capacitor (WebView) para Android/iOS, conectar os múltiplos lembretes de compromissos às notificações locais nativas, habilitar compartilhamento nativo do resumo de acertos e documentar instalação, deploy e como estender o app com novos módulos.
 - Entrega verificável: Build web/PWA e projeto Capacitor prontos, checklist de testes de ponta a ponta e README atualizado.

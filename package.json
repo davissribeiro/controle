@@ -11,9 +11,15 @@
     "start": "node server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "cap:sync": "bun run build && npx cap sync",
+    "cap:android": "npx cap open android",
+    "cap:ios": "npx cap open ios"
   },
   "dependencies": {
+    "@capacitor/core": "^8",
+    "@capacitor/local-notifications": "^8",
+    "@capacitor/share": "^8",
     "firebase": "^13.5.1",
     "idb": "^8.0.3",
     "lucide-react": "^0.511.0",
@@ -22,6 +28,7 @@
     "react-router-dom": "^7.6.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8",
     "@tailwindcss/vite": "^4.1.8",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.0",

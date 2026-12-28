@@ -160,7 +160,9 @@ O app foi desenhado para crescer sem precisar mexer na navegação principal nem
 
 ---
 
-## 6. Contratos preparados para as próximas etapas
+## 6. Contratos de plataforma e nuvem
 
-- **Sincronização (`src/core/sync/types.ts`):** define `SyncAdapter` (`getState`, `subscribe`, `pushPending`, `pullChanges`, `syncNow`) e `SyncSnapshot`. Na Etapa 1 roda o `LocalOnlySyncAdapter`; na Etapa 8 ele será substituído/estendido pelo adaptador Firestore quando o usuário fizer login.
-- **Notificações (`src/core/notifications/types.ts`):** define `NotificationScheduler` (`isSupported`, `requestPermission`, `scheduleForAppointment`, `cancelForAppointment`) desacoplando a regra de cálculo de horários (Etapa 3) da implementação de entrega Web Notification / Capacitor Local Notifications (Etapa 10).
+- **Sincronização (`src/core/sync/`):** `SyncAdapter` (`getState`, `subscribe`, `pushPending`, `pullChanges`, `syncNow`) implementado por `FirestoreSyncAdapter` (`firestoreSync.ts`) com resolução de conflito *Last-Write-Wins* (LWW) e fallback transparente 100% local quando desconectado.
+- **Notificações (`src/core/notifications/`):** `NotificationScheduler` (`isSupported`, `getPermission`, `requestPermission`, `scheduleForAppointment`, `cancelForAppointment`) com fachada unificada (`index.ts`) que alterna automaticamente entre `CapacitorNotificationScheduler` (WebView nativo Android/iOS) e `WebNotificationScheduler` (navegador).
+- **Compartilhamento (`src/core/platform/share.ts`):** abstração multiplataforma (`Capacitor Share` -> `Web Share API` -> área de transferência) usada no envio de resumos de Acertos.
+
