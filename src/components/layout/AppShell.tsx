@@ -1,0 +1,272 @@
+import { useMemo } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import {
+  HardDrive,
+  Home,
+  LayoutGrid,
+  Moon,
+  Settings,
+  Sun,
+} from 'lucide-react';
+import { moduleRegistry } from '@/core/modules/registry';
+import { usePreferences } from '@/core/preferences/PreferencesContext';
+import { cn, MODULE_ACCENT_STYLES } from '@/components/ui/primitives';
+
+export function AppShell() {
+  const { preferences, resolvedTheme, setTheme } = usePreferences();
+  const location = useLocation();
+
+  const enabledModules = useMemo(
+    () => moduleRegistry.getEnabled(preferences.disabledModules),
+    [preferences.disabledModules],
+  );
+
+  const activeModule = useMemo(
+    () => moduleRegistry.getByPath(location.pathname),
+    [location.pathname],
+  );
+
+  const mobileTitle =
+    location.pathname === '/configuracoes'
+      ? 'Configurações'
+      : activeModule?.name ?? 'Controle';
+
+  const toggleLightDark = () => {
+    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  };
+
+  return (
+    <div className="min-h-dvh flex bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      {/* Desktop Sidebar */}
+      <aside
+        aria-label="Navegação principal"
+        className="hidden md:flex md:flex-col md:w-64 lg:w-68 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--surface-card)] sticky top-0 h-dvh"
+      >
+        <div className="px-5 pt-6 pb-5 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] flex items-center justify-center shadow-xs">
+            <LayoutGrid className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-base font-semibold tracking-tight leading-none">
+              Controle
+            </p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">
+              Gestão pessoal
+            </p>
+          </div>
+        </div>
+
+        <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
+          <NavLink
+            to="/"
+            end
+            id="nav-desktop-home"
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium',
+                isActive
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-soft-fg)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]',
+              )
+            }
+          >
+            <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Início</span>
+          </NavLink>
+
+          {enabledModules.length > 0 ? (
+            <div className="pt-4 pb-1 px-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Áreas
+              </span>
+            </div>
+          ) : null}
+
+          {enabledModules.map((mod) => {
+            const Icon = mod.icon;
+            const accent = MODULE_ACCENT_STYLES[mod.accent];
+            return (
+              <NavLink
+                key={mod.id}
+                to={mod.basePath}
+                id={`nav-desktop-${mod.id}`}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium',
+                    isActive
+                      ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]',
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon
+                      className={cn(
+                        'w-4 h-4 shrink-0',
+                        isActive ? accent.iconText : 'text-[var(--text-muted)]',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{mod.name}</span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-[var(--border-subtle)] space-y-1">
+          <div className="flex items-center gap-2 px-3 py-2 text-xs text-[var(--text-muted)]">
+            <HardDrive className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Dados salvos no dispositivo</span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <NavLink
+              to="/configuracoes"
+              id="nav-desktop-settings"
+              className={({ isActive }) =>
+                cn(
+                  'flex-1 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium',
+                  isActive
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-soft-fg)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]',
+                )
+              }
+            >
+              <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Configurações</span>
+            </NavLink>
+
+            <button
+              type="button"
+              id="theme-toggle-desktop"
+              onClick={toggleLightDark}
+              aria-label={
+                resolvedTheme === 'dark'
+                  ? 'Mudar para tema claro'
+                  : 'Mudar para tema escuro'
+              }
+              title={
+                resolvedTheme === 'dark' ? 'Tema claro' : 'Tema escuro'
+              }
+              className="p-2.5 rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              {resolvedTheme === 'dark' ? (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Mobile Top Bar */}
+        <header className="md:hidden sticky top-0 z-30 safe-top bg-[var(--surface-card)]/92 backdrop-blur-md border-b border-[var(--border-subtle)]">
+          <div className="h-14 px-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] flex items-center justify-center shrink-0">
+                <LayoutGrid className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <span className="font-semibold text-base tracking-tight truncate">
+                {mobileTitle}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                id="theme-toggle-mobile"
+                onClick={toggleLightDark}
+                aria-label={
+                  resolvedTheme === 'dark'
+                    ? 'Mudar para tema claro'
+                    : 'Mudar para tema escuro'
+                }
+                className="p-2 rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+              >
+                {resolvedTheme === 'dark' ? (
+                  <Sun className="w-5 h-5" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-5 h-5" aria-hidden="true" />
+                )}
+              </button>
+              <NavLink
+                to="/configuracoes"
+                id="nav-mobile-settings"
+                aria-label="Configurações"
+                className={({ isActive }) =>
+                  cn(
+                    'p-2 rounded-xl',
+                    isActive
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-soft-fg)]'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]',
+                  )
+                }
+              >
+                <Settings className="w-5 h-5" aria-hidden="true" />
+              </NavLink>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 md:pb-10">
+          <Outlet />
+        </main>
+
+        {/* Mobile Bottom Navigation */}
+        <nav
+          aria-label="Navegação móvel"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-[var(--surface-card)]/95 backdrop-blur-md border-t border-[var(--border-subtle)]"
+        >
+          <div className="flex items-stretch justify-around h-16 px-2">
+            <NavLink
+              to="/"
+              end
+              id="nav-mobile-home"
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium rounded-xl my-1',
+                  isActive
+                    ? 'text-[var(--accent-primary)]'
+                    : 'text-[var(--text-muted)]',
+                )
+              }
+            >
+              <Home className="w-5 h-5" aria-hidden="true" />
+              <span>Início</span>
+            </NavLink>
+
+            {enabledModules.map((mod) => {
+              const Icon = mod.icon;
+              const accent = MODULE_ACCENT_STYLES[mod.accent];
+              return (
+                <NavLink
+                  key={mod.id}
+                  to={mod.basePath}
+                  id={`nav-mobile-${mod.id}`}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium rounded-xl my-1 min-w-0',
+                      isActive ? accent.activeNav : 'text-[var(--text-muted)]',
+                    )
+                  }
+                >
+                  <Icon className="w-5 h-5" aria-hidden="true" />
+                  <span className="truncate max-w-full px-1">
+                    {mod.shortName}
+                  </span>
+                </NavLink>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+    </div>
+  );
+}
