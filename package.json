@@ -17,6 +17,7 @@
     "cap:ios": "npx cap open ios"
   },
   "dependencies": {
+    "@capacitor/android": "^8",
     "@capacitor/core": "^8",
     "@capacitor/local-notifications": "^8",
     "@capacitor/share": "^8",

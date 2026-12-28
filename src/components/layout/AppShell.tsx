@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import {
   Cloud,
   CloudOff,
@@ -10,6 +11,7 @@ import {
   Moon,
   RefreshCw,
   Settings,
+  Smartphone,
   Sun,
 } from 'lucide-react';
 import { moduleRegistry } from '@/core/modules/registry';
@@ -17,10 +19,22 @@ import { usePreferences } from '@/core/preferences/PreferencesContext';
 import { useSync } from '@/core/sync/SyncContext';
 import { cn, MODULE_ACCENT_STYLES } from '@/components/ui/primitives';
 
+export const APK_DOWNLOAD_URL =
+  'https://github.com/davissribeiro/controle/releases/latest/download/controle.apk';
+
+function isRunningNativeApp(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
 export function AppShell() {
   const { preferences, resolvedTheme, setTheme } = usePreferences();
   const { user, sync } = useSync();
   const location = useLocation();
+  const isNativeApp = isRunningNativeApp();
 
   const enabledModules = useMemo(
     () => moduleRegistry.getEnabled(preferences.disabledModules),
@@ -83,13 +97,28 @@ export function AppShell() {
         className="hidden md:flex md:flex-col md:w-64 lg:w-68 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--surface-card)] sticky top-0 h-dvh"
       >
         <div className="px-5 pt-6 pb-5 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] flex items-center justify-center shadow-xs">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] flex items-center justify-center shadow-xs shrink-0">
             <LayoutGrid className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <p className="text-base font-semibold tracking-tight leading-none">
-              Controle
-            </p>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <p className="text-base font-semibold tracking-tight leading-none">
+                Controle
+              </p>
+              {!isNativeApp ? (
+                <a
+                  href={APK_DOWNLOAD_URL}
+                  download="Controle.apk"
+                  id="download-apk-desktop"
+                  title="Baixar app Android (.apk)"
+                  aria-label="Baixar aplicativo Android (APK)"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+                >
+                  <Smartphone className="w-3 h-3" aria-hidden="true" />
+                  <span>APK</span>
+                </a>
+              ) : null}
+            </div>
             <p className="text-xs text-[var(--text-muted)] mt-1">
               Gestão pessoal
             </p>
@@ -239,9 +268,24 @@ export function AppShell() {
               <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] flex items-center justify-center shrink-0">
                 <LayoutGrid className="w-4 h-4" aria-hidden="true" />
               </div>
-              <span className="font-semibold text-base tracking-tight truncate">
-                {mobileTitle}
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-semibold text-base tracking-tight truncate">
+                  {mobileTitle}
+                </span>
+                {!isNativeApp && mobileTitle === 'Controle' ? (
+                  <a
+                    href={APK_DOWNLOAD_URL}
+                    download="Controle.apk"
+                    id="download-apk-mobile"
+                    title="Baixar app Android (.apk)"
+                    aria-label="Baixar aplicativo Android (APK)"
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-primary)] hover:bg-[var(--surface-subtle)] shrink-0"
+                  >
+                    <Smartphone className="w-3 h-3" aria-hidden="true" />
+                    <span>APK</span>
+                  </a>
+                ) : null}
+              </div>
             </div>
 
             <div className="flex items-center gap-1">

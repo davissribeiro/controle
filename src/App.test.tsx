@@ -50,6 +50,12 @@ describe('App Shell & Navigation', () => {
     expect(
       screen.getByRole('heading', { name: 'Financeiro' }),
     ).toBeInTheDocument();
+
+    const apkLink = document.getElementById('download-apk-desktop');
+    expect(apkLink).toHaveAttribute(
+      'href',
+      'https://github.com/davissribeiro/controle/releases/latest/download/controle.apk',
+    );
   });
 
   it('navigates into a module shell and switches themes in settings', async () => {
