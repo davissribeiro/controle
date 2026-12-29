@@ -29,10 +29,29 @@ jobs:
           bun install --frozen-lockfile
           bun run cap:sync
 
-      - name: Build Android Debug APK
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          ./android/gradlew -p android assembleDebug --no-daemon
-          cp android/app/build/outputs/apk/debug/app-debug.apk controle.apk
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret KEYSTORE_BASE64 não configurado."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/controle-release.jks"
+
+      - name: Build Signed Android Release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/controle-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./android/gradlew -p android assembleRelease --no-daemon
+          cp android/app/build/outputs/apk/release/app-release.apk controle.apk
+
+      - name: Clean up signing keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/controle-release.jks"
 
       - name: Upload APK to Release
         uses: softprops/action-gh-release@v2
