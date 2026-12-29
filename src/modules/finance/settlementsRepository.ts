@@ -20,6 +20,7 @@ export interface SavePersonInput {
   name: string;
   settlementDayMin: number;
   settlementDayMax: number;
+  hasAllowance?: boolean;
   allowanceAmount?: number | null;
   allowanceLabel?: string;
   active?: boolean;
@@ -42,6 +43,8 @@ export interface SaveInvestmentEntryInput {
   group: string;
   asset: string;
   amount: number;
+  currency?: 'BRL' | 'USD';
+  pendingValue?: boolean;
   recordedOn?: string;
   note?: string;
 }
@@ -64,12 +67,17 @@ export const settlementsRepository = {
   ): Promise<FinanceSettlementPerson> {
     const min = Math.min(input.settlementDayMin, input.settlementDayMax);
     const max = Math.max(input.settlementDayMin, input.settlementDayMax);
+    const hasAllowance =
+      input.hasAllowance ?? (input.allowanceAmount != null && input.allowanceAmount !== 0);
     const payload = {
       name: input.name.trim(),
       settlementDayMin: min,
       settlementDayMax: max,
-      allowanceAmount: input.allowanceAmount ?? null,
-      allowanceLabel: input.allowanceLabel?.trim() || undefined,
+      hasAllowance,
+      allowanceAmount: hasAllowance ? input.allowanceAmount ?? null : null,
+      allowanceLabel: hasAllowance
+        ? input.allowanceLabel?.trim() || 'auxílio'
+        : undefined,
       active: input.active ?? true,
     };
 
@@ -251,6 +259,8 @@ export const investmentsRepository = {
       group: input.group.trim() || 'Investido',
       asset: input.asset.trim(),
       amount: input.amount,
+      currency: input.currency ?? 'BRL',
+      pendingValue: input.pendingValue ?? false,
       recordedOn: input.recordedOn?.trim() || undefined,
       note: input.note?.trim() || undefined,
     };
@@ -290,8 +300,8 @@ export const investmentsRepository = {
   },
 
   /**
-   * Copies asset structure and values from the most recent previous month snapshot
-   * into targetMonth when targetMonth is empty.
+   * Copies asset structure (groups, asset names, currencies) from the most recent
+   * previous month snapshot into targetMonth with blank values and empty check dates.
    */
   async copyFromLatestPreviousMonth(
     targetMonth: string,
@@ -304,8 +314,12 @@ export const investmentsRepository = {
 
     const existingTarget = await this.getSnapshotByMonth(targetMonth);
     const clonedEntries: InvestmentEntry[] = source.entries.map((e) => ({
-      ...e,
       id: createId(),
+      group: e.group,
+      asset: e.asset,
+      currency: e.currency ?? 'BRL',
+      amount: 0,
+      pendingValue: true,
       recordedOn: undefined,
     }));
 

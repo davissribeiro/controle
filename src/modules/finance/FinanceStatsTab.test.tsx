@@ -65,7 +65,7 @@ describe('FinanceStatsTab integration', () => {
     expect(previewLocked).toContain('Almoço');
     expect(previewLocked).toContain('cinema e jantar');
     expect(previewLocked).not.toContain('9.999');
-    await user.click(screen.getByRole('button', { name: /fechar exportação/i }));
+    await user.click(screen.getByRole('button', { name: /fechar formulário/i }));
 
     // Unlock patrimony with PIN
     await user.click(document.getElementById('stats-unlock-patrimony-btn')!);

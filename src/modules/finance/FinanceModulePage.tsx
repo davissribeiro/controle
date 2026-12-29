@@ -7,7 +7,6 @@ import {
   ListChecks,
   Lock,
   Receipt,
-  Repeat,
   Upload,
   Users,
 } from 'lucide-react';
@@ -42,27 +41,32 @@ import {
 } from './utils';
 import { ExpensesTab } from './components/ExpensesTab';
 import { BillsTab } from './components/BillsTab';
-import { RecurringTab } from './components/RecurringTab';
 import { SettlementsTab } from './components/SettlementsTab';
 import { InvestmentsTab } from './components/InvestmentsTab';
 import { FinanceStatsTab } from './components/FinanceStatsTab';
 
 type FinanceTab =
   | 'expenses'
-  | 'bills'
-  | 'recurring'
   | 'settlements'
+  | 'bills'
   | 'investments'
   | 'stats';
 
 const TABS: Array<{ id: FinanceTab; label: string; icon: typeof Receipt }> = [
   { id: 'expenses', label: 'Gastos', icon: Receipt },
-  { id: 'bills', label: 'Contas', icon: ListChecks },
-  { id: 'recurring', label: 'Recorrentes', icon: Repeat },
   { id: 'settlements', label: 'Acertos', icon: Users },
+  { id: 'bills', label: 'Contas', icon: ListChecks },
   { id: 'investments', label: 'Investimentos', icon: Lock },
   { id: 'stats', label: 'Estatísticas', icon: BarChart3 },
 ];
+
+const TAB_TO_IMPORT_SECTION: Record<FinanceTab, string> = {
+  expenses: 'expenses',
+  settlements: 'settlements',
+  bills: 'bills',
+  investments: 'investments',
+  stats: 'expenses',
+};
 
 export function FinanceModulePage() {
   const currentMonth = getCurrentMonthKey();
@@ -91,7 +95,7 @@ export function FinanceModulePage() {
   );
 
   const loadData = useCallback(async (targetMonth: string) => {
-    const [expAll, cats, billList, checks, rec, ppl, sItems, snapshots] =
+    let [expAll, cats, billList, checks, rec, ppl, sItems, snapshots] =
       await Promise.all([
         financeRepository.listAllExpenses(),
         financeRepository.listCategories(),
@@ -102,6 +106,16 @@ export function FinanceModulePage() {
         settlementsRepository.listItemsForMonthWithRollover(targetMonth),
         investmentsRepository.listSnapshotsDesc(),
       ]);
+
+    // Auto pre-fill new month's investments with previous month's assets (blank values & dates)
+    const hasCurrentSnapshot = snapshots.some((s) => s.month === targetMonth);
+    const hasPreviousSnapshot = snapshots.some(
+      (s) => s.month < targetMonth && s.entries.length > 0,
+    );
+    if (!hasCurrentSnapshot && hasPreviousSnapshot) {
+      await investmentsRepository.copyFromLatestPreviousMonth(targetMonth);
+      snapshots = await investmentsRepository.listSnapshotsDesc();
+    }
 
     const settledMap: Record<string, boolean> = {};
     for (const check of checks) {
@@ -249,17 +263,18 @@ export function FinanceModulePage() {
   };
 
   const inRouter = useInRouterContext();
+  const importSection = TAB_TO_IMPORT_SECTION[activeTab];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 min-w-0">
       <PageHeader
         title="Financeiro"
-        description="Gastos por categoria, contas mensais, recorrentes, acertos familiares, patrimônio e estatísticas."
+        description="Gastos e recorrentes, acertos familiares, contas mensais, patrimônio e estatísticas."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {inRouter ? (
               <Link
-                to="/dados?tab=finance"
+                to={`/dados?tab=finance&section=${importSection}`}
                 id="finance-import-link"
                 className="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl text-sm font-medium border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
               >
@@ -279,7 +294,7 @@ export function FinanceModulePage() {
               </button>
               <span
                 id="finance-current-month-label"
-                className="px-2.5 text-sm font-semibold text-[var(--text-primary)] min-w-[140px] text-center"
+                className="px-2.5 text-sm font-semibold text-[var(--text-primary)] min-w-[132px] text-center"
               >
                 {formatMonthKeyPtBr(monthKey)}
               </span>
@@ -306,37 +321,35 @@ export function FinanceModulePage() {
         }
       />
 
-      {/* Submodule Tabs — horizontally scrollable on narrow mobile/WebView screens */}
-      <div className="-mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto scrollbar-none">
-        <div
-          role="tablist"
-          aria-label="Seções financeiras"
-          className="inline-flex gap-1 rounded-xl p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] min-w-max"
-        >
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const selected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`finance-tab-${tab.id}`}
-                aria-selected={selected}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap',
-                  selected
-                    ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                )}
-              >
-                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+      {/* All 5 Finance tabs always visible — balanced 2 rows on mobile, single row on desktop */}
+      <div
+        role="tablist"
+        aria-label="Seções financeiras"
+        className="flex flex-wrap gap-1.5 rounded-2xl p-1.5 bg-[var(--surface-subtle)] border border-[var(--border-subtle)]"
+      >
+        {TABS.map((tab) => {
+          const Icon = tab.icon;
+          const selected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              id={`finance-tab-${tab.id}`}
+              aria-selected={selected}
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                'flex-1 basis-[30%] sm:flex-initial sm:basis-auto inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer whitespace-nowrap',
+                selected
+                  ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+              )}
+            >
+              <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {loading ? (
@@ -348,8 +361,24 @@ export function FinanceModulePage() {
           monthKey={monthKey}
           expenses={expenses}
           categories={categories}
+          recurringItems={recurringItems}
           onSave={handleSaveExpense}
           onDelete={handleDeleteExpense}
+          onSaveRecurring={handleSaveRecurring}
+          onToggleRecurring={handleToggleRecurring}
+          onDeleteRecurring={handleDeleteRecurring}
+        />
+      ) : activeTab === 'settlements' ? (
+        <SettlementsTab
+          monthKey={monthKey}
+          people={people}
+          items={settlementItems}
+          settledByPersonId={settledByPersonId}
+          onSavePerson={handleSavePerson}
+          onDeletePerson={handleDeletePerson}
+          onSaveItem={handleSaveSettlementItem}
+          onDeleteItem={handleDeleteSettlementItem}
+          onTogglePersonSettled={handleTogglePersonSettled}
         />
       ) : activeTab === 'bills' ? (
         <BillsTab
@@ -364,26 +393,6 @@ export function FinanceModulePage() {
           onTogglePersonSettled={handleTogglePersonSettled}
           onSaveBill={handleSaveBill}
           onDeleteBill={handleDeleteBill}
-        />
-      ) : activeTab === 'recurring' ? (
-        <RecurringTab
-          monthKey={monthKey}
-          items={recurringItems}
-          onSave={handleSaveRecurring}
-          onToggleActive={handleToggleRecurring}
-          onDelete={handleDeleteRecurring}
-        />
-      ) : activeTab === 'settlements' ? (
-        <SettlementsTab
-          monthKey={monthKey}
-          people={people}
-          items={settlementItems}
-          settledByPersonId={settledByPersonId}
-          onSavePerson={handleSavePerson}
-          onDeletePerson={handleDeletePerson}
-          onSaveItem={handleSaveSettlementItem}
-          onDeleteItem={handleDeleteSettlementItem}
-          onTogglePersonSettled={handleTogglePersonSettled}
         />
       ) : activeTab === 'investments' ? (
         <InvestmentsTab

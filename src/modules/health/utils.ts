@@ -5,9 +5,9 @@ export type HealthPeriod = '7d' | '30d' | '90d' | 'all';
 export type MealKey = keyof HealthMeals;
 
 export const MEAL_LABELS: Array<{ key: MealKey; label: string; placeholder: string }> = [
-  { key: 'morning', label: 'Manhã', placeholder: 'Ex.: Iogurte, banana, aveia...' },
-  { key: 'lunch', label: 'Almoço', placeholder: 'Ex.: Arroz, feijão, salada e proteína...' },
-  { key: 'afternoon', label: 'Tarde', placeholder: 'Ex.: Fruta, whey, lanche...' },
+  { key: 'morning', label: 'Manhã', placeholder: 'Ex.: Café da manhã...' },
+  { key: 'lunch', label: 'Almoço', placeholder: 'Ex.: Refeição do almoço...' },
+  { key: 'afternoon', label: 'Tarde', placeholder: 'Ex.: Lanche da tarde...' },
   { key: 'night', label: 'Noite', placeholder: 'Ex.: Jantar ou lanche da noite...' },
 ];
 
@@ -111,10 +111,45 @@ export function formatWeightKg(value?: number | null): string {
   }).format(value)} kg`;
 }
 
+/**
+ * Splits exercise activities while preserving commas/separators inside parentheses.
+ * Recognizes ',', ';', '+', '/', '&', newlines, and ' e '.
+ */
 export function parseActivitiesInput(raw: string): string[] {
-  return raw
-    .split(/[,;\n]+/)
-    .map((item) => item.trim())
+  const cleaned = raw.trim().replace(/\.+$/, '').trim();
+  if (!cleaned) return [];
+
+  const parts: string[] = [];
+  let depth = 0;
+  let buf = '';
+
+  for (let i = 0; i < cleaned.length; i += 1) {
+    const ch = cleaned[i];
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+
+    if (depth === 0) {
+      if (ch === ',' || ch === ';' || ch === '+' || ch === '/' || ch === '&' || ch === '\n') {
+        if (buf.trim()) parts.push(buf.trim());
+        buf = '';
+        continue;
+      }
+      if (
+        cleaned.slice(i, i + 3).toLowerCase() === ' e ' &&
+        buf.trim().length > 0
+      ) {
+        parts.push(buf.trim());
+        buf = '';
+        i += 2;
+        continue;
+      }
+    }
+    buf += ch;
+  }
+  if (buf.trim()) parts.push(buf.trim());
+
+  return parts
+    .map((item) => item.replace(/\.+$/, '').trim())
     .filter(Boolean);
 }
 
@@ -154,6 +189,59 @@ export function countSkippedMealsInEntry(entry: HealthEntry): number {
     (acc, meal) => acc + (entry.meals[meal.key]?.skipped ? 1 : 0),
     0,
   );
+}
+
+export interface MissingHealthInfo {
+  missingMeals: MealKey[];
+  missingExercise: boolean;
+  isIncomplete: boolean;
+  summary: string;
+}
+
+/**
+ * Flags past days (< todayIso) that are missing any meal or exercise status.
+ * Weight and sleep are optional and never trigger an incomplete warning.
+ */
+export function getMissingHealthFields(
+  entry: HealthEntry,
+  todayIso: string = getTodayIsoDate(),
+): MissingHealthInfo {
+  if (entry.date >= todayIso) {
+    return {
+      missingMeals: [],
+      missingExercise: false,
+      isIncomplete: false,
+      summary: '',
+    };
+  }
+
+  const missingMeals = MEAL_LABELS.filter((m) => {
+    const meal = entry.meals[m.key];
+    return !meal?.skipped && !meal?.text?.trim();
+  }).map((m) => m.key);
+
+  const missingExercise =
+    !entry.exercise.isRest && entry.exercise.activities.length === 0;
+
+  const parts: string[] = [];
+  if (missingMeals.length === 4) {
+    parts.push('Refeições');
+  } else if (missingMeals.length > 0) {
+    const labels = missingMeals.map(
+      (key) => MEAL_LABELS.find((m) => m.key === key)?.label ?? key,
+    );
+    parts.push(labels.join(', '));
+  }
+  if (missingExercise) {
+    parts.push('Exercício');
+  }
+
+  return {
+    missingMeals,
+    missingExercise,
+    isIncomplete: parts.length > 0,
+    summary: parts.join(' · '),
+  };
 }
 
 export interface ChartDataPoint {

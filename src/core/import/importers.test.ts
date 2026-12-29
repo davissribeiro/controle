@@ -266,18 +266,78 @@ describe('Full JSON backup and restore', () => {
     const validated = validateBackupJson(jsonText);
     expect(validated.ok).toBe(true);
     if (!validated.ok) return;
-    expect(validated.totalRecords).toBe(2);
+    expect(validated.totalRecords).toBe(3);
 
     // Merge into same DB -> skips duplicates cleanly
     const mergeRes = await restoreFullBackupJson(validated.payload, 'merge');
     expect(mergeRes.importedCount).toBe(0);
-    expect(mergeRes.skippedCount).toBe(2);
+    expect(mergeRes.skippedCount).toBe(3);
 
     // Replace into wiped DB -> restores records and preserves local PIN lock
     const replaceRes = await restoreFullBackupJson(validated.payload, 'replace');
-    expect(replaceRes.importedCount).toBe(2);
+    expect(replaceRes.importedCount).toBe(3);
     expect(await healthRepository.count()).toBe(1);
     expect((await financeRepository.listAllExpenses()).length).toBe(1);
     expect(await getInvestmentsLockConfig()).not.toBeNull();
+  });
+});
+
+describe('New adjustment parser features', () => {
+  it('parses compact weekly health summaries with end and start anchors', () => {
+    const line = '17/01 - 85,5kg zero/andar/zero/andar/nadar/andar/nadar';
+    const endRes = parseHealthText(line, {
+      referenceYear: 2026,
+      weeklyAnchor: 'end',
+    });
+    const endEntries = [...endRes.entries].sort((a, b) => a.date.localeCompare(b.date));
+    expect(endRes.detectedWeeklyLines).toBe(1);
+    expect(endEntries).toHaveLength(7);
+    expect(endEntries[0].date).toBe('2026-01-11');
+    expect(endEntries[0].exercise.isRest).toBe(true);
+    expect(endEntries[6].date).toBe('2026-01-17');
+    expect(endEntries[6].weightKg).toBe(85.5);
+    expect(endEntries[6].exercise.activities).toEqual(['Nadar']);
+
+    const startRes = parseHealthText(line, {
+      referenceYear: 2026,
+      weeklyAnchor: 'start',
+    });
+    const startEntries = [...startRes.entries].sort((a, b) => a.date.localeCompare(b.date));
+    expect(startEntries[0].date).toBe('2026-01-17');
+    expect(startEntries[0].weightKg).toBe(85.5);
+    expect(startEntries[6].date).toBe('2026-01-23');
+  });
+
+  it('parses section-specific finance text without headers and detects USD investments', () => {
+    const expRes = parseFinanceText('45,90 - Alimentação\n20 Transporte', {
+      targetMonth: '2026-12',
+      defaultSection: 'expenses',
+    });
+    expect(expRes.expenses).toHaveLength(2);
+    expect(expRes.expenses[0]).toMatchObject({ amount: 45.9, category: 'Alimentação' });
+
+    const invRes = parseFinanceText(
+      'Reserva\n1000,00 CDB Exemplo (05/12)\nUS$ 500,00 ETF Global (05/12)',
+      {
+        targetMonth: '2026-12',
+        defaultSection: 'investments',
+      },
+    );
+    expect(invRes.investments).toHaveLength(2);
+    expect(invRes.investments[0]).toMatchObject({ currency: 'BRL', amount: 1000 });
+    expect(invRes.investments[1]).toMatchObject({
+      currency: 'USD',
+      amount: 500,
+      asset: 'ETF Global',
+    });
+
+    const settleRes = parseFinanceText('-30,00 Item Teste (10/12) x2\n+100 Crédito', {
+      targetMonth: '2026-12',
+      defaultSection: 'settlements',
+      defaultSettlementPersonName: 'Pessoa B',
+    });
+    expect(settleRes.settlements).toHaveLength(1);
+    expect(settleRes.settlements[0].name).toBe('Pessoa B');
+    expect(settleRes.settlements[0].items).toHaveLength(2);
   });
 });

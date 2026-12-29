@@ -178,4 +178,31 @@ describe('Settlements summary, share text, and installment rollover', () => {
     expect(sum.groups[0]).toMatchObject({ group: 'Reserva', total: 2000, percent: 20 });
     expect(sum.groups[1]).toMatchObject({ group: 'Investido', total: 8000, percent: 80 });
   });
+
+  it('shows X when hasAllowance is true without value and separates USD/pending investments', () => {
+    const pendingPerson: FinanceSettlementPerson = {
+      ...person,
+      hasAllowance: true,
+      allowanceAmount: null,
+    };
+    const summary = computeSettlementSummary(pendingPerson, []);
+    expect(summary.allowancePending).toBe(true);
+    expect(formatSettlementShareText(pendingPerson, '2026-12', [])).toContain('+ X auxílio');
+
+    const snapshot: FinanceInvestmentSnapshot = {
+      ...BASE_META,
+      id: 'snap-2',
+      month: '2027-01',
+      recordedAt: '2027-01-05T10:00:00.000Z',
+      entries: [
+        { id: 'e1', group: 'Reserva', asset: 'CDB A', amount: 1000, currency: 'BRL' },
+        { id: 'e2', group: 'Investido', asset: 'ETF US', amount: 250, currency: 'USD' },
+        { id: 'e3', group: 'Investido', asset: 'Fundo B', amount: 0, pendingValue: true },
+      ],
+    };
+    const sum = summarizeInvestmentSnapshot(snapshot);
+    expect(sum.total).toBe(1000);
+    expect(sum.totalUsd).toBe(250);
+    expect(sum.pendingCount).toBe(1);
+  });
 });

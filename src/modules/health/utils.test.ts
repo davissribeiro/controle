@@ -8,6 +8,7 @@ import {
   createEmptyMeals,
   filterEntriesByPeriod,
   formatSleepDuration,
+  getMissingHealthFields,
   parseActivitiesInput,
   parseWeightInput,
 } from './utils';
@@ -164,5 +165,39 @@ describe('Health utils', () => {
       '2026-12-28',
     ]);
     expect(filterEntriesByPeriod(entries, '30d', '2026-12-28')).toHaveLength(3);
+  });
+
+  it('splits multi-exercise lines outside parentheses and alerts only past missing meals/exercise', () => {
+    expect(
+      parseActivitiesInput('Caminhada + Natação (livre, costas) e Alongamento'),
+    ).toEqual(['Caminhada', 'Natação (livre, costas)', 'Alongamento']);
+
+    const pastIncomplete = makeEntry({ date: '2026-12-27' });
+    const missing = getMissingHealthFields(pastIncomplete, '2026-12-28');
+    expect(missing.isIncomplete).toBe(true);
+    expect(missing.missingMeals).toHaveLength(4);
+    expect(missing.missingExercise).toBe(true);
+    expect(missing.summary).not.toMatch(/peso|sono/i);
+
+    // Today never triggers alert
+    expect(
+      getMissingHealthFields(makeEntry({ date: '2026-12-28' }), '2026-12-28')
+        .isIncomplete,
+    ).toBe(false);
+
+    // Past day with all meals + exercise (even without weight or sleep) is complete
+    const pastComplete = makeEntry({
+      date: '2026-12-26',
+      meals: {
+        morning: { text: 'Café', skipped: false },
+        lunch: { text: 'Almoço', skipped: false },
+        afternoon: { text: '', skipped: true },
+        night: { text: 'Jantar', skipped: false },
+      },
+      exercise: { isRest: true, activities: [] },
+    });
+    expect(getMissingHealthFields(pastComplete, '2026-12-28').isIncomplete).toBe(
+      false,
+    );
   });
 });

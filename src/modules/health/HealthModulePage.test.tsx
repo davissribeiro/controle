@@ -41,7 +41,8 @@ describe('HealthModulePage', () => {
     });
     expect(screen.getAllByText('71,35 kg').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('7h30').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Natação, Basquete/i)).toBeInTheDocument();
+    expect(screen.getAllByText('Natação').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Basquete').length).toBeGreaterThanOrEqual(1);
 
     // Switch to Charts tab and toggle sleep chart
     await user.click(document.getElementById('health-tab-charts')!);

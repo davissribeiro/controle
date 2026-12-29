@@ -258,7 +258,14 @@ export interface NetWorthPoint {
   month: string;
   label: string;
   total: number;
-  groups: Array<{ group: string; total: number; percent: number }>;
+  totalUsd: number;
+  pendingCount: number;
+  groups: Array<{
+    group: string;
+    total: number;
+    totalUsd: number;
+    percent: number;
+  }>;
 }
 
 export function computeNetWorthSeries(
@@ -276,13 +283,17 @@ export function computeNetWorthSeries(
         month: snap.month,
         label: formatMonthShortPtBr(snap.month),
         total: summary.total,
+        totalUsd: summary.totalUsd,
+        pendingCount: summary.pendingCount,
         groups: summary.groups.map((g) => ({
           group: g.group,
           total: g.total,
+          totalUsd: g.totalUsd,
           percent: g.percent,
         })),
       };
-    });
+    })
+    .filter((pt) => pt.total > 0 || pt.totalUsd > 0);
 }
 
 export interface FinanceExportInput {
@@ -391,12 +402,22 @@ export function formatFinanceAnalysisExport(input: FinanceExportInput): string {
     const latest = netWorthSeries[netWorthSeries.length - 1];
     lines.push('', '## Evolução patrimonial');
     for (const pt of netWorthSeries) {
-      lines.push(`- ${pt.label}: ${formatCurrencyBrl(pt.total)}`);
+      const usdPart =
+        pt.totalUsd > 0
+          ? ` + ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }).format(pt.totalUsd)}`
+          : '';
+      lines.push(`- ${pt.label}: ${formatCurrencyBrl(pt.total)}${usdPart}`);
     }
     if (latest.groups.length > 0) {
       lines.push('', `### Composição em ${latest.label}`);
       for (const g of latest.groups) {
-        lines.push(`- ${g.group}: ${formatCurrencyBrl(g.total)} (${g.percent}%)`);
+        const usdPart =
+          g.totalUsd > 0
+            ? ` + ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }).format(g.totalUsd)}`
+            : '';
+        lines.push(
+          `- ${g.group}: ${formatCurrencyBrl(g.total)}${usdPart}${g.total > 0 ? ` (${g.percent}%)` : ''}`,
+        );
       }
     }
   }

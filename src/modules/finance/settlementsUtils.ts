@@ -9,11 +9,12 @@ export const DEFAULT_INVESTMENT_GROUPS = [
   'Reserva',
   'Investido',
   'Fluxo de caixa',
-  'Apostas',
+  'Outros',
 ] as const;
 
 export interface SettlementSummary {
   allowance: number;
+  allowancePending: boolean;
   creditsTotal: number;
   debitsTotal: number;
   netBalance: number;
@@ -26,14 +27,15 @@ export interface SettlementSummary {
  * positive = you receive (or have credit), negative = you owe/pay.
  */
 export function computeSettlementSummary(
-  person: Pick<FinanceSettlementPerson, 'allowanceAmount'>,
+  person: Pick<FinanceSettlementPerson, 'hasAllowance' | 'allowanceAmount'>,
   items: FinanceSettlementItem[],
 ): SettlementSummary {
-  const allowance =
+  const hasVal =
     typeof person.allowanceAmount === 'number' &&
-    Number.isFinite(person.allowanceAmount)
-      ? person.allowanceAmount
-      : 0;
+    Number.isFinite(person.allowanceAmount) &&
+    person.allowanceAmount !== 0;
+  const allowance = hasVal ? person.allowanceAmount! : 0;
+  const allowancePending = Boolean(person.hasAllowance) && !hasVal;
 
   let creditsTotal = allowance > 0 ? allowance : 0;
   let debitsTotal = allowance < 0 ? Math.abs(allowance) : 0;
@@ -57,6 +59,7 @@ export function computeSettlementSummary(
 
   return {
     allowance,
+    allowancePending,
     creditsTotal,
     debitsTotal,
     netBalance,
@@ -80,7 +83,7 @@ export function formatSettlementDayWindow(
 }
 
 /**
- * Generates a clean shareable text summary matching the user's monthly settlement format.
+ * Generates a clean shareable text summary for a monthly settlement.
  */
 export function formatSettlementShareText(
   person: FinanceSettlementPerson,
@@ -93,8 +96,11 @@ export function formatSettlementShareText(
     '',
   ];
 
-  if (summary.allowance !== 0) {
-    const label = person.allowanceLabel?.trim() || 'auxílio';
+  const label = person.allowanceLabel?.trim() || 'auxílio';
+  if (summary.allowancePending) {
+    lines.push(`+ X ${label}`);
+    lines.push('');
+  } else if (summary.allowance !== 0) {
     lines.push(`${formatSignedCurrencyBrl(summary.allowance)} ${label}`);
     lines.push('');
   }
@@ -133,7 +139,11 @@ export function formatSettlementShareText(
     lines.push('');
   }
 
-  lines.push(`Total: ${formatSignedCurrencyBrl(summary.netBalance)}`);
+  lines.push(
+    summary.allowancePending
+      ? `Total parcial: ${formatSignedCurrencyBrl(summary.netBalance)} (+ X ${label})`
+      : `Total: ${formatSignedCurrencyBrl(summary.netBalance)}`,
+  );
   return lines.join('\n').trim();
 }
 
@@ -199,12 +209,16 @@ export function computeInstallmentRollover(
 export interface InvestmentGroupSummary {
   group: string;
   total: number;
+  totalUsd: number;
   percent: number;
   count: number;
+  pendingCount: number;
 }
 
 export interface InvestmentSnapshotSummary {
   total: number;
+  totalUsd: number;
+  pendingCount: number;
   groups: InvestmentGroupSummary[];
 }
 
@@ -212,30 +226,56 @@ export function summarizeInvestmentSnapshot(
   snapshot: FinanceInvestmentSnapshot | null,
 ): InvestmentSnapshotSummary {
   if (!snapshot || snapshot.entries.length === 0) {
-    return { total: 0, groups: [] };
+    return { total: 0, totalUsd: 0, pendingCount: 0, groups: [] };
   }
 
-  const map = new Map<string, { group: string; total: number; count: number }>();
+  const map = new Map<
+    string,
+    { group: string; total: number; totalUsd: number; count: number; pendingCount: number }
+  >();
   let total = 0;
+  let totalUsd = 0;
+  let pendingCount = 0;
 
   for (const entry of snapshot.entries) {
     const groupName = entry.group.trim() || 'Outros';
     const key = groupName.toLowerCase();
-    total += entry.amount;
+    const isPending = Boolean(entry.pendingValue);
+    const isUsd = entry.currency === 'USD';
+
+    if (isPending) {
+      pendingCount += 1;
+    } else if (isUsd) {
+      totalUsd += entry.amount;
+    } else {
+      total += entry.amount;
+    }
+
     const existing = map.get(key);
     if (existing) {
-      existing.total = Math.round((existing.total + entry.amount) * 100) / 100;
+      if (!isPending) {
+        if (isUsd) {
+          existing.totalUsd = Math.round((existing.totalUsd + entry.amount) * 100) / 100;
+        } else {
+          existing.total = Math.round((existing.total + entry.amount) * 100) / 100;
+        }
+      } else {
+        existing.pendingCount += 1;
+      }
       existing.count += 1;
     } else {
       map.set(key, {
         group: groupName,
-        total: Math.round(entry.amount * 100) / 100,
+        total: !isPending && !isUsd ? Math.round(entry.amount * 100) / 100 : 0,
+        totalUsd: !isPending && isUsd ? Math.round(entry.amount * 100) / 100 : 0,
         count: 1,
+        pendingCount: isPending ? 1 : 0,
       });
     }
   }
 
   total = Math.round(total * 100) / 100;
+  totalUsd = Math.round(totalUsd * 100) / 100;
   const orderIndex = (name: string) => {
     const idx = DEFAULT_INVESTMENT_GROUPS.findIndex(
       (g) => g.toLowerCase() === name.toLowerCase(),
@@ -252,8 +292,9 @@ export function summarizeInvestmentSnapshot(
       (a, b) =>
         orderIndex(a.group) - orderIndex(b.group) ||
         b.total - a.total ||
+        b.totalUsd - a.totalUsd ||
         a.group.localeCompare(b.group, 'pt-BR'),
     );
 
-  return { total, groups };
+  return { total, totalUsd, pendingCount, groups };
 }

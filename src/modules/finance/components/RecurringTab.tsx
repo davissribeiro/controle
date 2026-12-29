@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pause, Pencil, Play, Plus, Repeat, Trash2, X } from 'lucide-react';
+import { Pause, Pencil, Play, Plus, Repeat, Trash2 } from 'lucide-react';
 import type {
   FinanceRecurringItem,
   RecurringFrequency,
@@ -11,6 +11,7 @@ import {
   EmptyState,
   cn,
 } from '@/components/ui/primitives';
+import { Modal } from '@/components/ui/Modal';
 import {
   calculateMonthlyEquivalent,
   formatCurrencyBrl,
@@ -45,11 +46,25 @@ export function RecurringTab({
   const [name, setName] = useState('');
   const [amountRaw, setAmountRaw] = useState('');
   const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
+  const [isFixedMonthly, setIsFixedMonthly] = useState(true);
   const [billingDayRaw, setBillingDayRaw] = useState('');
   const [billingMonth, setBillingMonth] = useState('1');
   const [note, setNote] = useState('');
+  const [initialSnapshot, setInitialSnapshot] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
+  const currentSnapshot = JSON.stringify({
+    name,
+    amountRaw,
+    frequency,
+    isFixedMonthly,
+    billingDayRaw,
+    billingMonth,
+    note,
+  });
+
+  const isDirty = formOpen && initialSnapshot !== '' && currentSnapshot !== initialSnapshot;
 
   const dueThisMonthTotal = useMemo(
     () =>
@@ -73,26 +88,56 @@ export function RecurringTab({
   );
 
   const openNew = () => {
+    const nextMonth = String(Number(monthKey.split('-')[1] || 1));
     setEditing(null);
     setName('');
     setAmountRaw('');
     setFrequency('monthly');
+    setIsFixedMonthly(true);
     setBillingDayRaw('');
-    setBillingMonth(String(Number(monthKey.split('-')[1] || 1)));
+    setBillingMonth(nextMonth);
     setNote('');
     setError(null);
+    setInitialSnapshot(
+      JSON.stringify({
+        name: '',
+        amountRaw: '',
+        frequency: 'monthly',
+        isFixedMonthly: true,
+        billingDayRaw: '',
+        billingMonth: nextMonth,
+        note: '',
+      }),
+    );
     setFormOpen(true);
   };
 
   const openEdit = (item: FinanceRecurringItem) => {
+    const nextAmt = String(item.amount).replace('.', ',');
+    const nextDay = item.billingDay != null ? String(item.billingDay) : '';
+    const nextMonth = String(item.billingMonth ?? 1);
+    const nextNote = item.note ?? '';
+    const nextFixed = item.isFixedMonthly ?? false;
     setEditing(item);
     setName(item.name);
-    setAmountRaw(String(item.amount).replace('.', ','));
+    setAmountRaw(nextAmt);
     setFrequency(item.frequency);
-    setBillingDayRaw(item.billingDay != null ? String(item.billingDay) : '');
-    setBillingMonth(String(item.billingMonth ?? 1));
-    setNote(item.note ?? '');
+    setIsFixedMonthly(nextFixed);
+    setBillingDayRaw(nextDay);
+    setBillingMonth(nextMonth);
+    setNote(nextNote);
     setError(null);
+    setInitialSnapshot(
+      JSON.stringify({
+        name: item.name,
+        amountRaw: nextAmt,
+        frequency: item.frequency,
+        isFixedMonthly: nextFixed,
+        billingDayRaw: nextDay,
+        billingMonth: nextMonth,
+        note: nextNote,
+      }),
+    );
     setFormOpen(true);
   };
 
@@ -127,6 +172,7 @@ export function RecurringTab({
         billingMonth: frequency === 'monthly' ? null : Number(billingMonth),
         note: note.trim() || undefined,
         active: editing?.active ?? true,
+        isFixedMonthly: frequency === 'monthly' ? isFixedMonthly : undefined,
       },
       editing?.id,
     );
@@ -165,7 +211,7 @@ export function RecurringTab({
           icon={Repeat}
           accent="amber"
           title="Nenhuma assinatura recorrente ainda"
-          description="Cadastre assinaturas mensais, trimestrais ou anuais para prever exatamente em quais meses cada cobrança vence."
+          description="Cadastre assinaturas mensais, trimestrais ou anuais para acompanhar o custo mensal e prever renovações."
           action={
             <Button onClick={openNew}>
               <Plus className="w-4 h-4" aria-hidden="true" />
@@ -177,6 +223,8 @@ export function RecurringTab({
         <Card className="p-0 overflow-hidden divide-y divide-[var(--border-subtle)]">
           {items.map((item) => {
             const dueNow = isRecurringDueInMonth(item, monthKey);
+            const showDueBadge =
+              dueNow && !(item.frequency === 'monthly' && item.isFixedMonthly);
             const monthlyEq = calculateMonthlyEquivalent(item);
             const isDeleting = pendingDeleteId === item.id;
 
@@ -196,7 +244,9 @@ export function RecurringTab({
                     <Badge tone={dueNow ? 'emerald' : 'neutral'}>
                       {FREQUENCY_LABELS[item.frequency]}
                     </Badge>
-                    {dueNow ? <Badge tone="amber">Vence neste mês</Badge> : null}
+                    {showDueBadge ? (
+                      <Badge tone="amber">Vence neste mês</Badge>
+                    ) : null}
                     {!item.active ? <Badge>Pausada</Badge> : null}
                   </div>
                   <p className="text-xs text-[var(--text-secondary)]">
@@ -279,179 +329,175 @@ export function RecurringTab({
       )}
 
       {/* Modal Form */}
-      {formOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="recurring-form-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setFormOpen(false);
-          }}
-        >
-          <div className="w-full sm:max-w-lg bg-[var(--surface-card)] rounded-t-3xl sm:rounded-2xl border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
-              <h2 id="recurring-form-title" className="text-base font-semibold">
-                {editing ? 'Editar assinatura' : 'Nova assinatura recorrente'}
-              </h2>
-              <button
-                type="button"
-                aria-label="Fechar formulário"
-                onClick={() => setFormOpen(false)}
-                className="p-2 rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <form
-              id="recurring-form"
-              onSubmit={handleSubmit}
-              className="px-5 py-5 space-y-4"
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editing ? 'Editar assinatura' : 'Nova assinatura recorrente'}
+        titleId="recurring-form-title"
+        isDirty={isDirty}
+        bodyClassName="px-5 py-5"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setFormOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="recurring-form" id="rec-save-btn">
+              {editing ? 'Salvar alterações' : 'Salvar assinatura'}
+            </Button>
+          </div>
+        }
+      >
+        <form id="recurring-form" onSubmit={handleSubmit} className="space-y-4">
+          {error ? (
+            <div
+              role="alert"
+              className="rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger-primary)]"
             >
-              {error ? (
-                <div
-                  role="alert"
-                  className="rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger-primary)]"
-                >
-                  {error}
-                </div>
-              ) : null}
+              {error}
+            </div>
+          ) : null}
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="rec-name"
-                  className="block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Nome
-                </label>
-                <input
-                  id="rec-name"
-                  type="text"
-                  required
-                  placeholder="Ex.: Streaming, Academia, Chip"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="rec-name"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Nome
+            </label>
+            <input
+              id="rec-name"
+              type="text"
+              required
+              placeholder="Ex.: Serviço ou assinatura"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="rec-amount"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    Valor da cobrança (R$)
-                  </label>
-                  <input
-                    id="rec-amount"
-                    type="text"
-                    inputMode="decimal"
-                    required
-                    placeholder="Ex.: 85,00"
-                    value={amountRaw}
-                    onChange={(e) => setAmountRaw(e.target.value)}
-                    className={cn(INPUT_CLASS, 'font-tabular')}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="rec-frequency"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    Periodicidade
-                  </label>
-                  <select
-                    id="rec-frequency"
-                    value={frequency}
-                    onChange={(e) =>
-                      setFrequency(e.target.value as RecurringFrequency)
-                    }
-                    className={INPUT_CLASS}
-                  >
-                    <option value="monthly">Mensal</option>
-                    <option value="quarterly">Trimestral</option>
-                    <option value="annual">Anual</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="rec-day"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    Dia da cobrança (opcional)
-                  </label>
-                  <input
-                    id="rec-day"
-                    type="number"
-                    min={1}
-                    max={31}
-                    placeholder="Ex.: 28"
-                    value={billingDayRaw}
-                    onChange={(e) => setBillingDayRaw(e.target.value)}
-                    className={cn(INPUT_CLASS, 'font-tabular')}
-                  />
-                </div>
-
-                {frequency !== 'monthly' ? (
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="rec-month"
-                      className="block text-xs font-medium text-[var(--text-secondary)]"
-                    >
-                      {frequency === 'annual'
-                        ? 'Mês de renovação'
-                        : 'Mês de referência'}
-                    </label>
-                    <select
-                      id="rec-month"
-                      value={billingMonth}
-                      onChange={(e) => setBillingMonth(e.target.value)}
-                      className={INPUT_CLASS}
-                    >
-                      {MONTH_NAMES_LONG.map((label, idx) => (
-                        <option key={label} value={String(idx + 1)}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="rec-note"
-                  className="block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Observação (opcional)
-                </label>
-                <input
-                  id="rec-note"
-                  type="text"
-                  placeholder="Ex.: cobrado no cartão final..."
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </form>
-
-            <div className="px-5 py-4 safe-bottom border-t border-[var(--border-subtle)] flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setFormOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit" form="recurring-form" id="rec-save-btn">
-                {editing ? 'Salvar alterações' : 'Salvar assinatura'}
-              </Button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="rec-amount"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Valor da cobrança (R$)
+              </label>
+              <input
+                id="rec-amount"
+                type="text"
+                inputMode="decimal"
+                required
+                placeholder="Ex.: 49,90"
+                value={amountRaw}
+                onChange={(e) => setAmountRaw(e.target.value)}
+                className={cn(INPUT_CLASS, 'font-tabular')}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="rec-frequency"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Periodicidade
+              </label>
+              <select
+                id="rec-frequency"
+                value={frequency}
+                onChange={(e) =>
+                  setFrequency(e.target.value as RecurringFrequency)
+                }
+                className={INPUT_CLASS}
+              >
+                <option value="monthly">Mensal</option>
+                <option value="quarterly">Trimestral</option>
+                <option value="annual">Anual</option>
+              </select>
             </div>
           </div>
-        </div>
-      ) : null}
+
+          {frequency === 'monthly' ? (
+            <label className="flex items-start gap-2.5 rounded-xl bg-[var(--surface-canvas)] border border-[var(--border-subtle)] p-3 text-xs text-[var(--text-secondary)] cursor-pointer">
+              <input
+                id="rec-is-fixed-monthly"
+                type="checkbox"
+                checked={isFixedMonthly}
+                onChange={(e) => setIsFixedMonthly(e.target.checked)}
+                className="mt-0.5 accent-[var(--accent-primary)]"
+              />
+              <span>
+                <strong className="text-[var(--text-primary)] font-medium">
+                  É recorrente?
+                </strong>{' '}
+                Quando marcado, não exibe o alerta amarelo &quot;Vence neste mês&quot;.
+              </span>
+            </label>
+          ) : null}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="rec-day"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Dia da cobrança (opcional)
+              </label>
+              <input
+                id="rec-day"
+                type="number"
+                min={1}
+                max={31}
+                placeholder="Ex.: 10"
+                value={billingDayRaw}
+                onChange={(e) => setBillingDayRaw(e.target.value)}
+                className={cn(INPUT_CLASS, 'font-tabular')}
+              />
+            </div>
+
+            {frequency !== 'monthly' ? (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="rec-month"
+                  className="block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  {frequency === 'annual'
+                    ? 'Mês de renovação'
+                    : 'Mês de referência'}
+                </label>
+                <select
+                  id="rec-month"
+                  value={billingMonth}
+                  onChange={(e) => setBillingMonth(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  {MONTH_NAMES_LONG.map((label, idx) => (
+                    <option key={label} value={String(idx + 1)}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="rec-note"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Observação (opcional)
+            </label>
+            <input
+              id="rec-note"
+              type="text"
+              placeholder="Ex.: observação opcional"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

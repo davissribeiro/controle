@@ -7,18 +7,16 @@ import type {
 } from '@/core/types/entities';
 
 export const DEFAULT_EXPENSE_CATEGORIES = [
-  'Almoço',
-  'Lanche',
-  'Marmita',
+  'Alimentação',
   'Mercado',
-  'Locomoção',
-  'Ônibus',
+  'Transporte',
   'Saúde',
   'Lazer',
+  'Moradia',
+  'Educação',
+  'Assinaturas',
   'Doação',
   'Empréstimo',
-  'Moradia',
-  'Assinaturas',
   'Outros',
 ] as const;
 
@@ -76,10 +74,53 @@ export function formatMonthKeyPtBr(monthKey: string): string {
   return `${label} de ${y}`;
 }
 
+/**
+ * Parses a yearless DD/MM (or DD-MM, or bare DD) input using the year from monthKey.
+ * Returns null if empty, or 'invalid' if malformed.
+ */
+export function parseShortDayMonth(
+  raw: string,
+  monthKey: string,
+): string | null | 'invalid' {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  // Already YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+  const [refYearStr, refMonthStr] = monthKey.split('-');
+  const refYear = Number(refYearStr) || new Date().getFullYear();
+  const refMonth = Number(refMonthStr) || 1;
+
+  const dmMatch = trimmed.match(/^(\d{1,2})\s*[/.-]\s*(\d{1,2})$/);
+  if (dmMatch) {
+    const day = Number(dmMatch[1]);
+    const month = Number(dmMatch[2]);
+    if (day < 1 || day > 31 || month < 1 || month > 12) return 'invalid';
+    return `${refYear}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  const dayOnly = trimmed.match(/^(\d{1,2})$/);
+  if (dayOnly) {
+    const day = Number(dayOnly[1]);
+    if (day < 1 || day > 31) return 'invalid';
+    return `${refYear}-${String(refMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  return 'invalid';
+}
+
+export function formatIsoToDayMonth(isoDate?: string | null): string {
+  if (!isoDate) return '';
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return isoDate;
+  return `${match[3]}/${match[2]}`;
+}
+
 export function parseCurrencyInput(raw: string): number | null | 'invalid' {
   let cleaned = raw
     .trim()
-    .replace(/^R\$\s*/i, '')
+    .replace(/^(?:R\$|US\$|\$)\s*/i, '')
     .replace(/\s+/g, '');
   if (!cleaned) return null;
 
@@ -97,12 +138,53 @@ export function parseCurrencyInput(raw: string): number | null | 'invalid' {
   return Math.round(parsed * 100) / 100;
 }
 
+/**
+ * Parses an amount string that may begin with '+' (credit) or '-' (debit).
+ * Strips the sign so the saved numeric amount is always non-negative.
+ */
+export function parseSignedAmountInput(raw: string): {
+  sign: 'credit' | 'debit' | null;
+  amount: number | null | 'invalid';
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) return { sign: null, amount: null };
+
+  let sign: 'credit' | 'debit' | null = null;
+  let body = trimmed;
+  if (trimmed.startsWith('-')) {
+    sign = 'debit';
+    body = trimmed.slice(1).trim();
+  } else if (trimmed.startsWith('+')) {
+    sign = 'credit';
+    body = trimmed.slice(1).trim();
+  }
+
+  return {
+    sign,
+    amount: parseCurrencyInput(body),
+  };
+}
+
 export function formatCurrencyBrl(value?: number | null): string {
   if (value == null || !Number.isFinite(value)) return '—';
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
   }).format(value);
+}
+
+export function formatCurrencyByCode(
+  value?: number | null,
+  currency: 'BRL' | 'USD' = 'BRL',
+): string {
+  if (value == null || !Number.isFinite(value)) return '—';
+  if (currency === 'USD') {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'USD',
+    }).format(value);
+  }
+  return formatCurrencyBrl(value);
 }
 
 export function normalizeCategoryName(name: string): string {

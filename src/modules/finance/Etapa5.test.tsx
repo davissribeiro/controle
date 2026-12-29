@@ -32,8 +32,8 @@ describe('Finance Etapa 5 — Settlements & Protected Investments', () => {
     });
 
     // Add an installment debit x3
-    await user.click(document.getElementById('settlement-add-item-btn')!);
-    await user.type(document.getElementById('settlement-amount')!, '45,00');
+    await user.click(screen.getByRole('button', { name: /^adicionar$/i }));
+    await user.type(document.getElementById('settlement-amount')!, '-45,00');
     await user.type(document.getElementById('settlement-installments')!, '3');
     await user.type(
       document.getElementById('settlement-description')!,
@@ -47,11 +47,11 @@ describe('Finance Etapa 5 — Settlements & Protected Investments', () => {
     expect(screen.getByText('x3')).toBeInTheDocument();
 
     // Open share modal and verify formatted text
-    await user.click(document.getElementById('settlement-share-btn')!);
+    await user.click(screen.getByRole('button', { name: /^enviar$/i }));
     expect(document.getElementById('settlement-share-preview')?.textContent).toContain(
       'Presente compartilhado x3',
     );
-    await user.click(screen.getByRole('button', { name: /fechar prévia/i }));
+    await user.click(screen.getByRole('button', { name: /fechar formulário/i }));
 
     // Verify synced entry appears in Contas tab
     await user.click(document.getElementById('finance-tab-bills')!);
@@ -94,12 +94,13 @@ describe('Finance Etapa 5 — Settlements & Protected Investments', () => {
       expect(document.getElementById('investments-add-btn')).toBeInTheDocument();
     });
     await user.click(document.getElementById('investments-add-btn')!);
-    await user.type(document.getElementById('inv-asset')!, 'Selic 2031');
+    await user.type(document.getElementById('inv-asset')!, 'Ativo Exemplo');
     await user.type(document.getElementById('inv-amount')!, '2500,00');
+    await user.type(document.getElementById('inv-date')!, '15/12');
     await user.click(document.getElementById('inv-save-btn')!);
 
     await waitFor(() => {
-      expect(screen.getByText('Selic 2031')).toBeInTheDocument();
+      expect(screen.getByText('Ativo Exemplo')).toBeInTheDocument();
     });
 
     // Leave tab and come back -> must be locked!
@@ -122,7 +123,7 @@ describe('Finance Etapa 5 — Settlements & Protected Investments', () => {
     await user.type(document.getElementById('lock-unlock-pin')!, '1234');
     await user.click(document.getElementById('lock-unlock-submit')!);
     await waitFor(() => {
-      expect(screen.getByText('Selic 2031')).toBeInTheDocument();
+      expect(screen.getByText('Ativo Exemplo')).toBeInTheDocument();
     });
   });
 });

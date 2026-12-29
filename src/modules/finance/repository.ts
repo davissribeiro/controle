@@ -43,6 +43,7 @@ export interface SaveRecurringInput {
   billingMonth?: number | null;
   note?: string;
   active?: boolean;
+  isFixedMonthly?: boolean;
 }
 
 export const financeRepository = {
@@ -216,6 +217,10 @@ export const financeRepository = {
         input.frequency === 'monthly' ? null : input.billingMonth ?? null,
       note: input.note?.trim() || undefined,
       active: input.active ?? true,
+      isFixedMonthly:
+        input.frequency === 'monthly'
+          ? Boolean(input.isFixedMonthly)
+          : undefined,
     };
 
     if (editingId) {

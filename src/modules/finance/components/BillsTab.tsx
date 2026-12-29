@@ -7,7 +7,6 @@ import {
   Repeat,
   Trash2,
   Users,
-  X,
 } from 'lucide-react';
 import type {
   FinanceBill,
@@ -23,6 +22,7 @@ import {
   EmptyState,
   cn,
 } from '@/components/ui/primitives';
+import { Modal } from '@/components/ui/Modal';
 import {
   formatCurrencyBrl,
   FREQUENCY_LABELS,
@@ -73,8 +73,14 @@ export function BillsTab({
   const [dueDayRaw, setDueDayRaw] = useState('');
   const [amountRaw, setAmountRaw] = useState('');
   const [note, setNote] = useState('');
+  const [initialSnapshot, setInitialSnapshot] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
+  const isDirty =
+    formOpen &&
+    initialSnapshot !== '' &&
+    JSON.stringify({ name, dueDayRaw, amountRaw, note }) !== initialSnapshot;
 
   const merged = useMemo(
     () => mergeBillsWithMonthChecks(bills, checks, monthKey),
@@ -113,20 +119,33 @@ export function BillsTab({
     setAmountRaw('');
     setNote('');
     setError(null);
+    setInitialSnapshot(
+      JSON.stringify({ name: '', dueDayRaw: '', amountRaw: '', note: '' }),
+    );
     setFormOpen(true);
   };
 
   const openEdit = (bill: FinanceBill) => {
-    setEditing(bill);
-    setName(bill.name);
-    setDueDayRaw(bill.dueDay != null ? String(bill.dueDay) : '');
-    setAmountRaw(
+    const nextDay = bill.dueDay != null ? String(bill.dueDay) : '';
+    const nextAmt =
       bill.defaultAmount != null
         ? String(bill.defaultAmount).replace('.', ',')
-        : '',
-    );
-    setNote(bill.note ?? '');
+        : '';
+    const nextNote = bill.note ?? '';
+    setEditing(bill);
+    setName(bill.name);
+    setDueDayRaw(nextDay);
+    setAmountRaw(nextAmt);
+    setNote(nextNote);
     setError(null);
+    setInitialSnapshot(
+      JSON.stringify({
+        name: bill.name,
+        dueDayRaw: nextDay,
+        amountRaw: nextAmt,
+        note: nextNote,
+      }),
+    );
     setFormOpen(true);
   };
 
@@ -422,130 +441,108 @@ export function BillsTab({
       ) : null}
 
       {/* Modal Form */}
-      {formOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bill-form-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setFormOpen(false);
-          }}
-        >
-          <div className="w-full sm:max-w-lg bg-[var(--surface-card)] rounded-t-3xl sm:rounded-2xl border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
-              <h2 id="bill-form-title" className="text-base font-semibold">
-                {editing ? 'Editar conta fixa' : 'Nova conta fixa'}
-              </h2>
-              <button
-                type="button"
-                aria-label="Fechar formulário"
-                onClick={() => setFormOpen(false)}
-                className="p-2 rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <form
-              id="bill-form"
-              onSubmit={handleSubmit}
-              className="px-5 py-5 space-y-4"
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editing ? 'Editar conta fixa' : 'Nova conta fixa'}
+        titleId="bill-form-title"
+        isDirty={isDirty}
+        bodyClassName="px-5 py-5"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setFormOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="bill-form" id="bill-save-btn">
+              {editing ? 'Salvar alterações' : 'Salvar conta'}
+            </Button>
+          </div>
+        }
+      >
+        <form id="bill-form" onSubmit={handleSubmit} className="space-y-4">
+          {error ? (
+            <div
+              role="alert"
+              className="rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger-primary)]"
             >
-              {error ? (
-                <div
-                  role="alert"
-                  className="rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger-primary)]"
-                >
-                  {error}
-                </div>
-              ) : null}
+              {error}
+            </div>
+          ) : null}
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="bill-name"
-                  className="block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Nome da conta
-                </label>
-                <input
-                  id="bill-name"
-                  type="text"
-                  required
-                  placeholder="Ex.: Celular, Cartão, Financiamento"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="bill-name"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Nome da conta
+            </label>
+            <input
+              id="bill-name"
+              type="text"
+              required
+              placeholder="Ex.: Conta fixa"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="bill-due-day"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    Dia de vencimento (opcional)
-                  </label>
-                  <input
-                    id="bill-due-day"
-                    type="number"
-                    min={1}
-                    max={31}
-                    placeholder="Ex.: 10"
-                    value={dueDayRaw}
-                    onChange={(e) => setDueDayRaw(e.target.value)}
-                    className={cn(INPUT_CLASS, 'font-tabular')}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="bill-amount"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    Valor estimado (opcional)
-                  </label>
-                  <input
-                    id="bill-amount"
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="Ex.: 65,00"
-                    value={amountRaw}
-                    onChange={(e) => setAmountRaw(e.target.value)}
-                    className={cn(INPUT_CLASS, 'font-tabular')}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="bill-note"
-                  className="block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Observação (opcional)
-                </label>
-                <input
-                  id="bill-note"
-                  type="text"
-                  placeholder="Ex.: débito automático"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </form>
-
-            <div className="px-5 py-4 safe-bottom border-t border-[var(--border-subtle)] flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setFormOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit" form="bill-form" id="bill-save-btn">
-                {editing ? 'Salvar alterações' : 'Salvar conta'}
-              </Button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="bill-due-day"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Dia de vencimento (opcional)
+              </label>
+              <input
+                id="bill-due-day"
+                type="number"
+                min={1}
+                max={31}
+                placeholder="Ex.: 10"
+                value={dueDayRaw}
+                onChange={(e) => setDueDayRaw(e.target.value)}
+                className={cn(INPUT_CLASS, 'font-tabular')}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="bill-amount"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Valor estimado (opcional)
+              </label>
+              <input
+                id="bill-amount"
+                type="text"
+                inputMode="decimal"
+                placeholder="Ex.: 100,00"
+                value={amountRaw}
+                onChange={(e) => setAmountRaw(e.target.value)}
+                className={cn(INPUT_CLASS, 'font-tabular')}
+              />
             </div>
           </div>
-        </div>
-      ) : null}
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="bill-note"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Observação (opcional)
+            </label>
+            <input
+              id="bill-note"
+              type="text"
+              placeholder="Ex.: observação opcional"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

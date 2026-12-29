@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Bell, Plus, Trash2, X } from 'lucide-react';
+import { Bell, Plus, Trash2 } from 'lucide-react';
 import type {
   Appointment,
   AppointmentReminder,
   ReminderRuleType,
 } from '@/core/types/entities';
 import { Button, cn } from '@/components/ui/primitives';
+import { Modal } from '@/components/ui/Modal';
 import {
   computeReminderTriggerAt,
   createReminderFromRule,
@@ -29,6 +30,22 @@ interface AppointmentFormProps {
 const INPUT_CLASS =
   'w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/20';
 
+function serializeAppointmentState(
+  title: string,
+  date: string,
+  time: string,
+  notes: string,
+  reminders: AppointmentReminder[],
+): string {
+  return JSON.stringify({
+    title,
+    date,
+    time,
+    notes,
+    reminders: reminders.map((r) => reminderRuleKey(r)).sort(),
+  });
+}
+
 export function AppointmentForm({
   open,
   initialAppointment,
@@ -41,6 +58,7 @@ export function AppointmentForm({
   const [time, setTime] = useState('08:00');
   const [notes, setNotes] = useState('');
   const [reminders, setReminders] = useState<AppointmentReminder[]>([]);
+  const [initialSnapshot, setInitialSnapshot] = useState('');
 
   // Custom reminder builder state
   const [customType, setCustomType] =
@@ -55,32 +73,44 @@ export function AppointmentForm({
     if (!open) return;
     setError(null);
     if (initialAppointment) {
+      const nextReminders = initialAppointment.reminders.map((r) => ({ ...r }));
       setTitle(initialAppointment.title);
       setDate(initialAppointment.date);
       setTime(initialAppointment.time);
       setNotes(initialAppointment.notes ?? '');
-      setReminders(initialAppointment.reminders.map((r) => ({ ...r })));
+      setReminders(nextReminders);
+      setInitialSnapshot(
+        serializeAppointmentState(
+          initialAppointment.title,
+          initialAppointment.date,
+          initialAppointment.time,
+          initialAppointment.notes ?? '',
+          nextReminders,
+        ),
+      );
     } else {
+      const d = defaultDate ?? getTodayIsoDate();
       setTitle('');
-      setDate(defaultDate ?? getTodayIsoDate());
-      setTime('08:00');
+      setDate(d);
+      setTime('09:00');
       setNotes('');
       setReminders([]);
+      setInitialSnapshot(serializeAppointmentState('', d, '09:00', '', []));
     }
   }, [open, initialAppointment, defaultDate]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
 
   const activeKeys = useMemo(
     () => new Set(reminders.map((r) => reminderRuleKey(r))),
     [reminders],
+  );
+
+  const isDirty = useMemo(
+    () =>
+      open &&
+      initialSnapshot !== '' &&
+      serializeAppointmentState(title, date, time, notes, reminders) !==
+        initialSnapshot,
+    [open, initialSnapshot, title, date, time, notes, reminders],
   );
 
   if (!open) return null;
@@ -172,128 +202,121 @@ export function AppointmentForm({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="appointment-form-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full sm:max-w-2xl max-h-[92dvh] flex flex-col bg-[var(--surface-card)] rounded-t-3xl sm:rounded-2xl border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3 shrink-0">
-          <div>
-            <h2
-              id="appointment-form-title"
-              className="text-base font-semibold text-[var(--text-primary)]"
-            >
-              {initialAppointment ? 'Editar compromisso' : 'Novo compromisso'}
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Defina observações e combine quantos lembretes quiser.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar formulário"
-            className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={initialAppointment ? 'Editar compromisso' : 'Novo compromisso'}
+      subtitle="Defina observações e combine quantos lembretes quiser."
+      titleId="appointment-form-title"
+      isDirty={isDirty}
+      maxWidthClass="sm:max-w-2xl"
+      bodyClassName="px-5 py-5"
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="appointment-form"
+            id="appt-save-button"
+            disabled={submitting}
           >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+            {submitting
+              ? 'Salvando...'
+              : initialAppointment
+                ? 'Salvar alterações'
+                : 'Salvar compromisso'}
+          </Button>
+        </div>
+      }
+    >
+      <form id="appointment-form" onSubmit={handleSubmit} className="space-y-5">
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger-primary)] font-medium"
+          >
+            {error}
+          </div>
+        ) : null}
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="appt-title"
+            className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+          >
+            Título
+          </label>
+          <input
+            id="appt-title"
+            type="text"
+            required
+            placeholder="Ex.: Consulta, reunião ou evento"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className={INPUT_CLASS}
+          />
         </div>
 
-        <form
-          id="appointment-form"
-          onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto px-5 py-5 space-y-5"
-        >
-          {error ? (
-            <div
-              role="alert"
-              className="rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger-primary)] font-medium"
-            >
-              {error}
-            </div>
-          ) : null}
-
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label
-              htmlFor="appt-title"
-              className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]"
-            >
-              Título
-            </label>
-            <input
-              id="appt-title"
-              type="text"
-              required
-              placeholder="Ex.: Retorno na nutricionista"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className={INPUT_CLASS}
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="appt-date"
-                className="block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Data
-              </label>
-              <input
-                id="appt-date"
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className={cn(INPUT_CLASS, 'font-tabular')}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="appt-time"
-                className="block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Horário
-              </label>
-              <input
-                id="appt-time"
-                type="time"
-                required
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className={cn(INPUT_CLASS, 'font-tabular')}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="appt-notes"
+              htmlFor="appt-date"
               className="block text-xs font-medium text-[var(--text-secondary)]"
             >
-              Observações (opcional)
+              Data
             </label>
-            <textarea
-              id="appt-notes"
-              rows={2}
-              placeholder="Ex.: Lembrar de levar o resultado dos exames"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className={cn(INPUT_CLASS, 'resize-none')}
+            <input
+              id="appt-date"
+              type="date"
+              required
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className={cn(INPUT_CLASS, 'font-tabular')}
             />
           </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="appt-time"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Horário
+            </label>
+            <input
+              id="appt-time"
+              type="time"
+              required
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              className={cn(INPUT_CLASS, 'font-tabular')}
+            />
+          </div>
+        </div>
 
-          {/* Reminders */}
-          <section className="space-y-3 pt-4 border-t border-[var(--border-subtle)]">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-              <Bell className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-              <span>Lembretes (pode escolher mais de um)</span>
-            </div>
+        <div className="space-y-1.5">
+          <label
+            htmlFor="appt-notes"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
+          >
+            Observações (opcional)
+          </label>
+          <textarea
+            id="appt-notes"
+            rows={2}
+            placeholder="Ex.: Detalhes, endereço ou itens para lembrar"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className={cn(INPUT_CLASS, 'resize-none')}
+          />
+        </div>
+
+        {/* Reminders */}
+        <section className="space-y-3 pt-4 border-t border-[var(--border-subtle)]">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <Bell className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <span>Lembretes (pode escolher mais de um)</span>
+          </div>
 
             <div className="flex flex-wrap gap-2">
               {REMINDER_PRESETS.map((preset, idx) => {
@@ -413,25 +436,6 @@ export function AppointmentForm({
             )}
           </section>
         </form>
-
-        <div className="px-5 py-4 safe-bottom border-t border-[var(--border-subtle)] flex items-center justify-end gap-2 bg-[var(--surface-card)] shrink-0">
-          <Button variant="secondary" onClick={onClose} disabled={submitting}>
-            Cancelar
-          </Button>
-          <Button
-            type="submit"
-            form="appointment-form"
-            id="appt-save-button"
-            disabled={submitting}
-          >
-            {submitting
-              ? 'Salvando...'
-              : initialAppointment
-                ? 'Salvar alterações'
-                : 'Salvar compromisso'}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

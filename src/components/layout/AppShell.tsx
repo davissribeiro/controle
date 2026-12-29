@@ -81,7 +81,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-dvh flex bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-dvh w-full max-w-full overflow-x-clip flex bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       {/* Skip to content link for keyboard & screen-reader users */}
       <a
         href="#main-content"
@@ -340,9 +340,9 @@ export function AppShell() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 md:pb-10 outline-none"
+          className="flex-1 w-full max-w-5xl min-w-0 mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 pb-22 md:pb-10 outline-none overflow-x-clip"
         >
-          <div key={location.pathname} className="animate-page-in">
+          <div key={location.pathname} className="animate-page-in min-w-0 w-full">
             <Outlet />
           </div>
         </main>
@@ -350,24 +350,24 @@ export function AppShell() {
         {/* Mobile Bottom Navigation */}
         <nav
           aria-label="Navegação móvel"
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-[var(--surface-card)]/95 backdrop-blur-md border-t border-[var(--border-subtle)]"
+          className="md:hidden fixed bottom-0 left-0 right-0 w-full max-w-[100vw] overflow-hidden z-30 safe-bottom bg-[var(--surface-card)]/95 backdrop-blur-md border-t border-[var(--border-subtle)]"
         >
-          <div className="flex items-stretch justify-around h-16 px-2">
+          <div className="flex items-stretch justify-around h-16 px-2 w-full max-w-full overflow-hidden">
             <NavLink
               to="/"
               end
               id="nav-mobile-home"
               className={({ isActive }) =>
                 cn(
-                  'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium rounded-xl my-1.5',
+                  'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium rounded-xl my-1.5 min-w-0',
                   isActive
                     ? 'text-[var(--accent-primary)] bg-[var(--accent-soft)]/70'
                     : 'text-[var(--text-muted)]',
                 )
               }
             >
-              <Home className="w-5 h-5" aria-hidden="true" />
-              <span>Início</span>
+              <Home className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="truncate max-w-full px-1">Início</span>
             </NavLink>
 
             {enabledModules.map((mod) => {
@@ -387,7 +387,7 @@ export function AppShell() {
                     )
                   }
                 >
-                  <Icon className="w-5 h-5" aria-hidden="true" />
+                  <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
                   <span className="truncate max-w-full px-1">
                     {mod.shortName}
                   </span>

@@ -195,7 +195,7 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'ownerId', 'name', 'amount', 'frequency', 'active', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
         && data.keys().hasOnly([
           'id', 'ownerId', 'name', 'amount', 'frequency', 'billingDay', 'billingMonth',
-          'nextDueDate', 'note', 'active',
+          'nextDueDate', 'note', 'active', 'isFixedMonthly',
           'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
         ])
         && hasValidCommonSyncFields(data)
@@ -206,20 +206,22 @@ service cloud.firestore {
         && isOptionalNumber(data, 'billingMonth', 1, 12)
         && isOptionalString(data, 'nextDueDate', 32)
         && isOptionalString(data, 'note', 500)
-        && data.active is bool;
+        && data.active is bool
+        && isOptionalBool(data, 'isFixedMonthly');
     }
 
     function isValidSettlementPerson(data) {
       return data.keys().hasAll(['id', 'ownerId', 'name', 'settlementDayMin', 'settlementDayMax', 'active', 'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'])
         && data.keys().hasOnly([
           'id', 'ownerId', 'name', 'settlementDayMin', 'settlementDayMax',
-          'allowanceAmount', 'allowanceLabel', 'linkedBillId', 'active',
+          'hasAllowance', 'allowanceAmount', 'allowanceLabel', 'linkedBillId', 'active',
           'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
         ])
         && hasValidCommonSyncFields(data)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.settlementDayMin is number && data.settlementDayMin >= 1 && data.settlementDayMin <= 31
         && data.settlementDayMax is number && data.settlementDayMax >= 1 && data.settlementDayMax <= 31
+        && isOptionalBool(data, 'hasAllowance')
         && isOptionalNumber(data, 'allowanceAmount', -100000000, 100000000)
         && isOptionalString(data, 'allowanceLabel', 120)
         && isOptionalString(data, 'linkedBillId', 128)

@@ -1,5 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import {
+  AlertTriangle,
   CopyPlus,
   KeyRound,
   Lock,
@@ -7,10 +9,11 @@ import {
   PiggyBank,
   Plus,
   Trash2,
-  X,
+  Upload,
 } from 'lucide-react';
 import type {
   FinanceInvestmentSnapshot,
+  InvestmentCurrency,
   InvestmentEntry,
 } from '@/core/types/entities';
 import {
@@ -20,7 +23,14 @@ import {
   EmptyState,
   cn,
 } from '@/components/ui/primitives';
-import { formatCurrencyBrl, parseCurrencyInput } from '../utils';
+import { Modal } from '@/components/ui/Modal';
+import {
+  formatCurrencyBrl,
+  formatCurrencyByCode,
+  formatIsoToDayMonth,
+  parseCurrencyInput,
+  parseShortDayMonth,
+} from '../utils';
 import {
   DEFAULT_INVESTMENT_GROUPS,
   formatSignedCurrencyBrl,
@@ -42,6 +52,7 @@ const INPUT_CLASS =
   'w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/20';
 
 function InvestmentsContent({
+  monthKey,
   snapshot,
   previousSnapshot,
   onSaveEntry,
@@ -53,15 +64,26 @@ function InvestmentsContent({
   lockNow: () => void;
   openChangeLock: () => void;
 }) {
+  const inRouter = useInRouterContext();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<InvestmentEntry | null>(null);
   const [group, setGroup] = useState<string>(DEFAULT_INVESTMENT_GROUPS[0]);
   const [asset, setAsset] = useState('');
   const [amountRaw, setAmountRaw] = useState('');
-  const [recordedOn, setRecordedOn] = useState('');
+  const [currency, setCurrency] = useState<InvestmentCurrency>('BRL');
+  const [checkDateRaw, setCheckDateRaw] = useState('');
   const [note, setNote] = useState('');
+  const [initialSnapshot, setInitialSnapshot] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
+  const selectedYear = monthKey.split('-')[0];
+
+  const isDirty =
+    formOpen &&
+    initialSnapshot !== '' &&
+    JSON.stringify({ group, asset, amountRaw, currency, checkDateRaw, note }) !==
+      initialSnapshot;
 
   const summary = useMemo(
     () => summarizeInvestmentSnapshot(snapshot),
@@ -97,20 +119,48 @@ function InvestmentsContent({
     setGroup(defaultGroup);
     setAsset('');
     setAmountRaw('');
-    setRecordedOn('');
+    setCurrency('BRL');
+    setCheckDateRaw('');
     setNote('');
     setError(null);
+    setInitialSnapshot(
+      JSON.stringify({
+        group: defaultGroup,
+        asset: '',
+        amountRaw: '',
+        currency: 'BRL',
+        checkDateRaw: '',
+        note: '',
+      }),
+    );
     setFormOpen(true);
   };
 
   const openEdit = (entry: InvestmentEntry) => {
+    const nextAmt = entry.pendingValue
+      ? ''
+      : String(entry.amount).replace('.', ',');
+    const nextCurr: InvestmentCurrency = entry.currency ?? 'BRL';
+    const nextDate = formatIsoToDayMonth(entry.recordedOn);
+    const nextNote = entry.note ?? '';
     setEditing(entry);
     setGroup(entry.group);
     setAsset(entry.asset);
-    setAmountRaw(String(entry.amount).replace('.', ','));
-    setRecordedOn(entry.recordedOn ?? '');
-    setNote(entry.note ?? '');
+    setAmountRaw(nextAmt);
+    setCurrency(nextCurr);
+    setCheckDateRaw(nextDate);
+    setNote(nextNote);
     setError(null);
+    setInitialSnapshot(
+      JSON.stringify({
+        group: entry.group,
+        asset: entry.asset,
+        amountRaw: nextAmt,
+        currency: nextCurr,
+        checkDateRaw: nextDate,
+        note: nextNote,
+      }),
+    );
     setFormOpen(true);
   };
 
@@ -122,7 +172,7 @@ function InvestmentsContent({
       return;
     }
     if (!asset.trim()) {
-      setError('Informe o nome do ativo (ex.: Selic 2031, WRLD11).');
+      setError('Informe o nome do ativo.');
       return;
     }
     const amount = parseCurrencyInput(amountRaw);
@@ -130,12 +180,20 @@ function InvestmentsContent({
       setError('Informe um valor válido.');
       return;
     }
+    const parsedDate = parseShortDayMonth(checkDateRaw, monthKey);
+    if (!parsedDate || parsedDate === 'invalid') {
+      setError('Informe a data de conferência obrigatória no formato DD/MM.');
+      return;
+    }
+
     await onSaveEntry({
       id: editing?.id,
       group: group.trim(),
       asset: asset.trim(),
       amount,
-      recordedOn: recordedOn || undefined,
+      currency,
+      pendingValue: false,
+      recordedOn: parsedDate,
       note: note.trim() || undefined,
     });
     setFormOpen(false);
@@ -148,16 +206,23 @@ function InvestmentsContent({
       {/* Header Summary + Security Actions */}
       <Card className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
+          <div className="space-y-1">
             <p className="text-xs text-[var(--text-muted)]">
-              Patrimônio total no mês
+              Patrimônio conferido no mês (BRL)
             </p>
-            <p className="text-2xl sm:text-3xl font-semibold font-tabular text-[var(--text-primary)] mt-0.5">
-              {formatCurrencyBrl(summary.total)}
-            </p>
+            <div className="flex flex-wrap items-baseline gap-3">
+              <p className="text-2xl sm:text-3xl font-semibold font-tabular text-[var(--text-primary)]">
+                {formatCurrencyBrl(summary.total)}
+              </p>
+              {summary.totalUsd > 0 ? (
+                <Badge tone="sky" className="font-tabular text-xs py-1">
+                  + {formatCurrencyByCode(summary.totalUsd, 'USD')}
+                </Badge>
+              ) : null}
+            </div>
             {delta != null ? (
-              <p className="text-xs text-[var(--text-secondary)] mt-1">
-                Variação vs. snapshot anterior:{' '}
+              <p className="text-xs text-[var(--text-secondary)]">
+                Variação vs. mês anterior (BRL):{' '}
                 <strong
                   className={cn(
                     'font-tabular',
@@ -170,9 +235,30 @@ function InvestmentsContent({
                 </strong>
               </p>
             ) : null}
+            {summary.pendingCount > 0 ? (
+              <p className="text-xs text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {summary.pendingCount}{' '}
+                  {summary.pendingCount === 1
+                    ? 'ativo pré-preenchido aguardando valor e data de conferência'
+                    : 'ativos pré-preenchidos aguardando valor e data de conferência'}
+                </span>
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {inRouter ? (
+              <Link
+                to="/dados?tab=finance&section=investments"
+                id="investments-import-link"
+                className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+              >
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Importar</span>
+              </Link>
+            ) : null}
             <Button
               variant="ghost"
               size="sm"
@@ -220,6 +306,11 @@ function InvestmentsContent({
                 <p className="text-sm font-semibold font-tabular text-[var(--text-primary)]">
                   {formatCurrencyBrl(g.total)}
                 </p>
+                {g.totalUsd > 0 ? (
+                  <p className="text-xs font-medium font-tabular text-sky-700 dark:text-sky-300">
+                    {formatCurrencyByCode(g.totalUsd, 'USD')}
+                  </p>
+                ) : null}
               </div>
             ))}
           </div>
@@ -231,7 +322,7 @@ function InvestmentsContent({
           icon={PiggyBank}
           accent="emerald"
           title="Nenhum registro de patrimônio neste mês"
-          description="Anote seus ativos agrupados por Reserva, Investido, Fluxo de caixa ou Apostas para acompanhar sua evolução mensal."
+          description="Adicione seus ativos por grupo (ex.: Reserva, Investido, Fluxo de caixa, Outros) ou importe seu histórico."
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               {previousSnapshot && previousSnapshot.entries.length > 0 ? (
@@ -241,8 +332,17 @@ function InvestmentsContent({
                   onClick={onCopyPreviousMonth}
                 >
                   <CopyPlus className="w-4 h-4" aria-hidden="true" />
-                  <span>Copiar mês anterior</span>
+                  <span>Trazer ativos do mês anterior</span>
                 </Button>
+              ) : null}
+              {inRouter ? (
+                <Link
+                  to="/dados?tab=finance&section=investments"
+                  className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-medium border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                >
+                  <Upload className="w-4 h-4" aria-hidden="true" />
+                  <span>Importar histórico</span>
+                </Link>
               ) : null}
               <Button onClick={() => openNew('Reserva')}>
                 <Plus className="w-4 h-4" aria-hidden="true" />
@@ -262,27 +362,43 @@ function InvestmentsContent({
                   </h3>
                   <Badge>{groupBlock.percent}%</Badge>
                 </div>
-                <span className="text-sm font-semibold font-tabular text-[var(--text-primary)]">
-                  {formatCurrencyBrl(groupBlock.total)}
-                </span>
+                <div className="flex items-center gap-2">
+                  {groupBlock.totalUsd > 0 ? (
+                    <span className="text-xs font-semibold font-tabular text-sky-700 dark:text-sky-300">
+                      {formatCurrencyByCode(groupBlock.totalUsd, 'USD')}
+                    </span>
+                  ) : null}
+                  <span className="text-sm font-semibold font-tabular text-[var(--text-primary)]">
+                    {formatCurrencyBrl(groupBlock.total)}
+                  </span>
+                </div>
               </div>
 
               <div className="divide-y divide-[var(--border-subtle)]">
                 {groupBlock.entries.map((entry) => {
                   const isDeleting = pendingDeleteId === entry.id;
+                  const entryCurrency: InvestmentCurrency = entry.currency ?? 'BRL';
                   return (
                     <div
                       key={entry.id}
-                      className="px-4 py-3 flex items-center justify-between gap-3"
+                      className={cn(
+                        'px-4 py-3 flex items-center justify-between gap-3',
+                        entry.pendingValue && 'bg-amber-50/45 dark:bg-amber-950/20',
+                      )}
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-medium text-[var(--text-primary)]">
                             {entry.asset}
                           </span>
-                          {entry.recordedOn ? (
+                          {entryCurrency === 'USD' ? (
+                            <Badge tone="sky">USD</Badge>
+                          ) : null}
+                          {entry.pendingValue ? (
+                            <Badge tone="amber">Pendente</Badge>
+                          ) : entry.recordedOn ? (
                             <span className="text-xs font-tabular text-[var(--text-muted)]">
-                              {entry.recordedOn.split('-').reverse().join('/')}
+                              Conferido em {formatIsoToDayMonth(entry.recordedOn)}
                             </span>
                           ) : null}
                         </div>
@@ -294,9 +410,19 @@ function InvestmentsContent({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-sm font-semibold font-tabular text-[var(--text-primary)]">
-                          {formatCurrencyBrl(entry.amount)}
-                        </span>
+                        {entry.pendingValue ? (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(entry)}
+                            className="text-xs font-medium text-amber-700 dark:text-amber-300 underline cursor-pointer"
+                          >
+                            Preencher
+                          </button>
+                        ) : (
+                          <span className="text-sm font-semibold font-tabular text-[var(--text-primary)]">
+                            {formatCurrencyByCode(entry.amount, entryCurrency)}
+                          </span>
+                        )}
 
                         {isDeleting ? (
                           <div className="flex items-center gap-1">
@@ -349,162 +475,163 @@ function InvestmentsContent({
       )}
 
       {/* Asset Modal */}
-      {formOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="inv-form-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setFormOpen(false);
-          }}
-        >
-          <div className="w-full sm:max-w-lg bg-[var(--surface-card)] rounded-t-3xl sm:rounded-2xl border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
-              <h2 id="inv-form-title" className="text-base font-semibold">
-                {editing ? 'Editar ativo' : 'Adicionar ativo'}
-              </h2>
-              <button
-                type="button"
-                aria-label="Fechar formulário"
-                onClick={() => setFormOpen(false)}
-                className="p-2 rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <form
-              id="inv-form"
-              onSubmit={handleSubmit}
-              className="px-5 py-5 space-y-4"
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editing ? 'Editar ativo' : 'Adicionar ativo'}
+        titleId="inv-form-title"
+        isDirty={isDirty}
+        bodyClassName="px-5 py-5"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setFormOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="inv-form" id="inv-save-btn">
+              {editing ? 'Salvar alterações' : 'Salvar ativo'}
+            </Button>
+          </div>
+        }
+      >
+        <form id="inv-form" onSubmit={handleSubmit} className="space-y-4">
+          {error ? (
+            <div
+              role="alert"
+              className="rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger-primary)]"
             >
-              {error ? (
-                <div
-                  role="alert"
-                  className="rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger-primary)]"
+              {error}
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <label
+              htmlFor="inv-group"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Grupo
+            </label>
+            <input
+              id="inv-group"
+              type="text"
+              required
+              value={group}
+              onChange={(e) => setGroup(e.target.value)}
+              className={INPUT_CLASS}
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {DEFAULT_INVESTMENT_GROUPS.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => setGroup(g)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-full text-xs border cursor-pointer',
+                    group.toLowerCase() === g.toLowerCase()
+                      ? 'bg-emerald-50 border-emerald-400 text-emerald-900 dark:bg-emerald-950/70 dark:border-emerald-700 dark:text-emerald-200'
+                      : 'bg-[var(--surface-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)]',
+                  )}
                 >
-                  {error}
-                </div>
-              ) : null}
-
-              <div className="space-y-2">
-                <label
-                  htmlFor="inv-group"
-                  className="block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Grupo
-                </label>
-                <input
-                  id="inv-group"
-                  type="text"
-                  required
-                  value={group}
-                  onChange={(e) => setGroup(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {DEFAULT_INVESTMENT_GROUPS.map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setGroup(g)}
-                      className={cn(
-                        'px-2.5 py-1 rounded-full text-xs border cursor-pointer',
-                        group.toLowerCase() === g.toLowerCase()
-                          ? 'bg-emerald-50 border-emerald-400 text-emerald-900 dark:bg-emerald-950/70 dark:border-emerald-700 dark:text-emerald-200'
-                          : 'bg-[var(--surface-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)]',
-                      )}
-                    >
-                      {g}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="inv-asset"
-                  className="block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Ativo
-                </label>
-                <input
-                  id="inv-asset"
-                  type="text"
-                  required
-                  placeholder="Ex.: Selic 2031, ETF WRLD11, Caixinha"
-                  value={asset}
-                  onChange={(e) => setAsset(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="inv-amount"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    Valor atual (R$)
-                  </label>
-                  <input
-                    id="inv-amount"
-                    type="text"
-                    inputMode="decimal"
-                    required
-                    placeholder="Ex.: 1500,00"
-                    value={amountRaw}
-                    onChange={(e) => setAmountRaw(e.target.value)}
-                    className={cn(INPUT_CLASS, 'font-tabular')}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="inv-date"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    Data da cotação (opcional)
-                  </label>
-                  <input
-                    id="inv-date"
-                    type="date"
-                    value={recordedOn}
-                    onChange={(e) => setRecordedOn(e.target.value)}
-                    className={cn(INPUT_CLASS, 'font-tabular')}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="inv-note"
-                  className="block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Observação (opcional)
-                </label>
-                <input
-                  id="inv-note"
-                  type="text"
-                  placeholder="Ex.: aporte mensal"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </form>
-
-            <div className="px-5 py-4 safe-bottom border-t border-[var(--border-subtle)] flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setFormOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit" form="inv-form" id="inv-save-btn">
-                {editing ? 'Salvar alterações' : 'Salvar ativo'}
-              </Button>
+                  {g}
+                </button>
+              ))}
             </div>
           </div>
-        </div>
-      ) : null}
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="inv-asset"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Ativo
+            </label>
+            <input
+              id="inv-asset"
+              type="text"
+              required
+              placeholder="Ex.: Nome do investimento ou conta"
+              value={asset}
+              onChange={(e) => setAsset(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="inv-currency"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Moeda
+              </label>
+              <select
+                id="inv-currency"
+                value={currency}
+                onChange={(e) =>
+                  setCurrency(e.target.value as InvestmentCurrency)
+                }
+                className={INPUT_CLASS}
+              >
+                <option value="BRL">R$ (BRL)</option>
+                <option value="USD">US$ (USD)</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="inv-amount"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Valor atual ({currency === 'USD' ? 'US$' : 'R$'})
+              </label>
+              <input
+                id="inv-amount"
+                type="text"
+                inputMode="decimal"
+                required
+                placeholder="Ex.: 1000,00"
+                value={amountRaw}
+                onChange={(e) => setAmountRaw(e.target.value)}
+                className={cn(INPUT_CLASS, 'font-tabular')}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="inv-date"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Data de conferência * (DD/MM — ano {selectedYear} automático)
+            </label>
+            <input
+              id="inv-date"
+              type="text"
+              inputMode="numeric"
+              required
+              placeholder="Ex.: 15/12"
+              value={checkDateRaw}
+              onChange={(e) => setCheckDateRaw(e.target.value)}
+              className={cn(INPUT_CLASS, 'font-tabular')}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="inv-note"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Observação (opcional)
+            </label>
+            <input
+              id="inv-note"
+              type="text"
+              placeholder="Ex.: observação opcional"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

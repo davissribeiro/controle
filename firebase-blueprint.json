@@ -142,6 +142,7 @@
         "nextDueDate": { "type": "string", "maxLength": 32 },
         "note": { "type": "string", "maxLength": 500 },
         "active": { "type": "boolean" },
+        "isFixedMonthly": { "type": "boolean" },
         "createdAt": { "type": "string", "maxLength": 64 },
         "updatedAt": { "type": "string", "maxLength": 64 },
         "deletedAt": { "type": "string", "maxLength": 64 },
@@ -160,6 +161,7 @@
         "name": { "type": "string", "maxLength": 120 },
         "settlementDayMin": { "type": "number" },
         "settlementDayMax": { "type": "number" },
+        "hasAllowance": { "type": "boolean" },
         "allowanceAmount": { "type": "number" },
         "allowanceLabel": { "type": "string", "maxLength": 120 },
         "linkedBillId": { "type": "string", "maxLength": 128 },
@@ -199,7 +201,7 @@
     },
     "FinanceInvestmentSnapshot": {
       "title": "FinanceInvestmentSnapshot",
-      "description": "Monthly patrimony snapshot grouped by investment category.",
+      "description": "Monthly patrimony snapshot grouped by investment category (entries support BRL/USD currency and pendingValue).",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },

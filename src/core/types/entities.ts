@@ -129,6 +129,8 @@ export interface FinanceRecurringItem extends SyncableRecord {
   nextDueDate?: string | null;
   note?: string;
   active: boolean;
+  /** When frequency === 'monthly' and true, hides the amber "Vence neste mês" badge */
+  isFixedMonthly?: boolean;
 }
 
 export interface FinanceSettlementPerson extends SyncableRecord {
@@ -137,6 +139,7 @@ export interface FinanceSettlementPerson extends SyncableRecord {
   settlementDayMin: number;
   /** Flexible settlement window end day (e.g. 10) */
   settlementDayMax: number;
+  hasAllowance?: boolean;
   allowanceAmount?: number | null;
   allowanceLabel?: string;
   linkedBillId?: string | null;
@@ -162,12 +165,18 @@ export interface FinanceSettlementItem extends SyncableRecord {
   settled: boolean;
 }
 
+export type InvestmentCurrency = 'BRL' | 'USD';
+
 export interface InvestmentEntry {
   id: string;
-  /** e.g. 'Reserva', 'Investido', 'Fluxo de caixa', 'Apostas', or custom */
+  /** e.g. 'Reserva', 'Investido', 'Fluxo de caixa', 'Outros', or custom */
   group: string;
   asset: string;
   amount: number;
+  currency?: InvestmentCurrency;
+  /** True when auto-populated from the previous month awaiting value & check date */
+  pendingValue?: boolean;
+  /** Data de conferência (YYYY-MM-DD) */
   recordedOn?: string;
   note?: string;
 }

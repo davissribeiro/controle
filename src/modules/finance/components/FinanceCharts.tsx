@@ -274,12 +274,27 @@ export function NetWorthLineChart({ points }: { points: NetWorthPoint[] }) {
       ? chart.coords[selectedIdx]
       : chart.coords[chart.coords.length - 1];
 
+  const formatUsd = (v: number) =>
+    new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'USD',
+    }).format(v);
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-2xl font-semibold font-tabular text-[var(--text-primary)]">
-          {formatCurrencyBrl(active.total)}
-        </p>
+        <div className="flex flex-wrap items-baseline gap-2">
+          <p className="text-2xl font-semibold font-tabular text-[var(--text-primary)]">
+            {active.total > 0 || active.totalUsd === 0
+              ? formatCurrencyBrl(active.total)
+              : formatUsd(active.totalUsd)}
+          </p>
+          {active.total > 0 && active.totalUsd > 0 ? (
+            <span className="text-sm font-semibold font-tabular text-sky-700 dark:text-sky-300">
+              + {formatUsd(active.totalUsd)}
+            </span>
+          ) : null}
+        </div>
         <p className="text-xs text-[var(--text-muted)] font-tabular">
           Referência: {active.label}
         </p>
@@ -374,13 +389,22 @@ export function NetWorthLineChart({ points }: { points: NetWorthPoint[] }) {
                 <span className="text-[var(--text-secondary)] font-medium">
                   {g.group}
                 </span>
-                <span className="font-tabular text-[var(--text-muted)]">
-                  {g.percent}%
-                </span>
+                {g.total > 0 ? (
+                  <span className="font-tabular text-[var(--text-muted)]">
+                    {g.percent}%
+                  </span>
+                ) : null}
               </div>
               <p className="font-semibold font-tabular text-[var(--text-primary)] mt-0.5">
-                {formatCurrencyBrl(g.total)}
+                {g.total > 0 || g.totalUsd === 0
+                  ? formatCurrencyBrl(g.total)
+                  : formatUsd(g.totalUsd)}
               </p>
+              {g.total > 0 && g.totalUsd > 0 ? (
+                <p className="text-[11px] font-tabular text-sky-700 dark:text-sky-300">
+                  + {formatUsd(g.totalUsd)}
+                </p>
+              ) : null}
             </div>
           ))}
         </div>

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Dumbbell, Moon, Scale, Utensils, X } from 'lucide-react';
+import { Dumbbell, Moon, Scale, Utensils } from 'lucide-react';
 import type { HealthEntry } from '@/core/types/entities';
 import { Button, cn } from '@/components/ui/primitives';
+import { Modal } from '@/components/ui/Modal';
 import {
   calculateSleepMinutes,
   createEmptyMeals,
@@ -26,6 +27,21 @@ interface HealthEntryFormProps {
 const INPUT_CLASS =
   'w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/20';
 
+function serializeHealthState(data: {
+  date: string;
+  weightRaw: string;
+  weightNote: string;
+  sleepStart: string;
+  sleepEnd: string;
+  sleepNote: string;
+  meals: ReturnType<typeof createEmptyMeals>;
+  isRest: boolean;
+  activitiesRaw: string;
+  exerciseNote: string;
+}): string {
+  return JSON.stringify(data);
+}
+
 export function HealthEntryForm({
   open,
   initialEntry,
@@ -44,6 +60,7 @@ export function HealthEntryForm({
   const [isRest, setIsRest] = useState(false);
   const [activitiesRaw, setActivitiesRaw] = useState('');
   const [exerciseNote, setExerciseNote] = useState('');
+  const [initialSnapshot, setInitialSnapshot] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -51,51 +68,106 @@ export function HealthEntryForm({
     if (!open) return;
     setError(null);
     if (initialEntry) {
-      setDate(initialEntry.date);
-      setWeightRaw(
+      const nextWeight =
         initialEntry.weightKg != null
           ? String(initialEntry.weightKg).replace('.', ',')
-          : '',
-      );
-      setWeightNote(initialEntry.weightNote ?? '');
-      setSleepStart(initialEntry.sleepStart ?? '');
-      setSleepEnd(initialEntry.sleepEnd ?? '');
-      setSleepNote(initialEntry.sleepNote ?? '');
-      setMeals({
+          : '';
+      const nextMeals = {
         morning: { ...initialEntry.meals.morning },
         lunch: { ...initialEntry.meals.lunch },
         afternoon: { ...initialEntry.meals.afternoon },
         night: { ...initialEntry.meals.night },
-      });
+      };
+      const nextActs = initialEntry.exercise.activities.join(', ');
+      setDate(initialEntry.date);
+      setWeightRaw(nextWeight);
+      setWeightNote(initialEntry.weightNote ?? '');
+      setSleepStart(initialEntry.sleepStart ?? '');
+      setSleepEnd(initialEntry.sleepEnd ?? '');
+      setSleepNote(initialEntry.sleepNote ?? '');
+      setMeals(nextMeals);
       setIsRest(initialEntry.exercise.isRest);
-      setActivitiesRaw(initialEntry.exercise.activities.join(', '));
+      setActivitiesRaw(nextActs);
       setExerciseNote(initialEntry.exercise.note ?? '');
+      setInitialSnapshot(
+        serializeHealthState({
+          date: initialEntry.date,
+          weightRaw: nextWeight,
+          weightNote: initialEntry.weightNote ?? '',
+          sleepStart: initialEntry.sleepStart ?? '',
+          sleepEnd: initialEntry.sleepEnd ?? '',
+          sleepNote: initialEntry.sleepNote ?? '',
+          meals: nextMeals,
+          isRest: initialEntry.exercise.isRest,
+          activitiesRaw: nextActs,
+          exerciseNote: initialEntry.exercise.note ?? '',
+        }),
+      );
     } else {
-      setDate(defaultDate ?? getTodayIsoDate());
+      const d = defaultDate ?? getTodayIsoDate();
+      const emptyMeals = createEmptyMeals();
+      setDate(d);
       setWeightRaw('');
       setWeightNote('');
       setSleepStart('');
       setSleepEnd('');
       setSleepNote('');
-      setMeals(createEmptyMeals());
+      setMeals(emptyMeals);
       setIsRest(false);
       setActivitiesRaw('');
       setExerciseNote('');
+      setInitialSnapshot(
+        serializeHealthState({
+          date: d,
+          weightRaw: '',
+          weightNote: '',
+          sleepStart: '',
+          sleepEnd: '',
+          sleepNote: '',
+          meals: emptyMeals,
+          isRest: false,
+          activitiesRaw: '',
+          exerciseNote: '',
+        }),
+      );
     }
   }, [open, initialEntry, defaultDate]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
 
   const liveSleepMinutes = useMemo(
     () => calculateSleepMinutes(sleepStart, sleepEnd),
     [sleepStart, sleepEnd],
+  );
+
+  const isDirty = useMemo(
+    () =>
+      open &&
+      initialSnapshot !== '' &&
+      serializeHealthState({
+        date,
+        weightRaw,
+        weightNote,
+        sleepStart,
+        sleepEnd,
+        sleepNote,
+        meals,
+        isRest,
+        activitiesRaw,
+        exerciseNote,
+      }) !== initialSnapshot,
+    [
+      open,
+      initialSnapshot,
+      date,
+      weightRaw,
+      weightNote,
+      sleepStart,
+      sleepEnd,
+      sleepNote,
+      meals,
+      isRest,
+      activitiesRaw,
+      exerciseNote,
+    ],
   );
 
   if (!open) return null;
@@ -142,7 +214,7 @@ export function HealthEntryForm({
 
     const parsedWeight = parseWeightInput(weightRaw);
     if (parsedWeight === 'invalid') {
-      setError('Informe um peso válido em kg (ex.: 71,35).');
+      setError('Informe um peso válido em kg (ex.: 70,00).');
       return;
     }
 
@@ -188,44 +260,39 @@ export function HealthEntryForm({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="health-form-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full sm:max-w-2xl max-h-[92dvh] flex flex-col bg-[var(--surface-card)] rounded-t-3xl sm:rounded-2xl border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] overflow-hidden">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3 shrink-0">
-          <div>
-            <h2
-              id="health-form-title"
-              className="text-base font-semibold text-[var(--text-primary)]"
-            >
-              {initialEntry ? 'Editar registro de saúde' : 'Novo registro de saúde'}
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Todos os campos além da data são opcionais.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar formulário"
-            className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={initialEntry ? 'Editar registro de saúde' : 'Novo registro de saúde'}
+      subtitle="Todos os campos além da data são opcionais."
+      titleId="health-form-title"
+      isDirty={isDirty}
+      maxWidthClass="sm:max-w-2xl"
+      bodyClassName="px-5 py-5"
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="health-entry-form"
+            id="health-save-button"
+            disabled={submitting}
           >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+            {submitting
+              ? 'Salvando...'
+              : initialEntry
+                ? 'Salvar alterações'
+                : 'Salvar registro'}
+          </Button>
         </div>
-
-        {/* Body */}
+      }
+    >
         <form
           id="health-entry-form"
           onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto px-5 py-5 space-y-6"
+          className="space-y-6"
         >
           {error ? (
             <div
@@ -272,7 +339,7 @@ export function HealthEntryForm({
                   id="health-weight"
                   type="text"
                   inputMode="decimal"
-                  placeholder="Ex.: 71,35"
+                  placeholder="Ex.: 70,00"
                   value={weightRaw}
                   onChange={(e) => setWeightRaw(e.target.value)}
                   className={cn(INPUT_CLASS, 'font-tabular')}
@@ -288,7 +355,7 @@ export function HealthEntryForm({
                 <input
                   id="health-weight-note"
                   type="text"
-                  placeholder="Ex.: pesei só à tarde"
+                  placeholder="Ex.: observação opcional"
                   value={weightNote}
                   onChange={(e) => setWeightNote(e.target.value)}
                   className={INPUT_CLASS}
@@ -352,7 +419,7 @@ export function HealthEntryForm({
               <input
                 id="health-sleep-note"
                 type="text"
-                placeholder="Ex.: acordei algumas vezes, dormi mal"
+                placeholder="Ex.: qualidade da noite"
                 value={sleepNote}
                 onChange={(e) => setSleepNote(e.target.value)}
                 className={INPUT_CLASS}
@@ -461,12 +528,12 @@ export function HealthEntryForm({
                     htmlFor="health-activities"
                     className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    Atividades (separe por vírgula)
+                    Atividades (separe por vírgula, +, / ou &quot;e&quot;)
                   </label>
                   <input
                     id="health-activities"
                     type="text"
-                    placeholder="Ex.: Basquete, Natação (1000m), Força A"
+                    placeholder="Ex.: Caminhada, Musculação, Corrida"
                     value={activitiesRaw}
                     onChange={(e) => setActivitiesRaw(e.target.value)}
                     className={INPUT_CLASS}
@@ -498,7 +565,7 @@ export function HealthEntryForm({
                   <input
                     id="health-exercise-note"
                     type="text"
-                    placeholder="Ex.: músculos cansados, mas foi tranquilo"
+                    placeholder="Ex.: duração, intensidade ou sensação"
                     value={exerciseNote}
                     onChange={(e) => setExerciseNote(e.target.value)}
                     className={INPUT_CLASS}
@@ -512,26 +579,6 @@ export function HealthEntryForm({
             )}
           </section>
         </form>
-
-        {/* Footer */}
-        <div className="px-5 py-4 safe-bottom border-t border-[var(--border-subtle)] flex items-center justify-end gap-2 bg-[var(--surface-card)] shrink-0">
-          <Button variant="secondary" onClick={onClose} disabled={submitting}>
-            Cancelar
-          </Button>
-          <Button
-            type="submit"
-            form="health-entry-form"
-            id="health-save-button"
-            disabled={submitting}
-          >
-            {submitting
-              ? 'Salvando...'
-              : initialEntry
-                ? 'Salvar alterações'
-                : 'Salvar registro'}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

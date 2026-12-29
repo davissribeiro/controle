@@ -1,4 +1,5 @@
 import type {
+  InvestmentCurrency,
   RecurringFrequency,
   SettlementDirection,
 } from '@/core/types/entities';
@@ -7,6 +8,13 @@ import {
   normalizeCategoryName,
   parseCurrencyInput,
 } from '@/modules/finance/utils';
+
+export type FinanceImportSection =
+  | 'expenses'
+  | 'recurring'
+  | 'settlements'
+  | 'bills'
+  | 'investments';
 
 export interface ParsedSettlementPersonBlock {
   tempId: string;
@@ -51,6 +59,7 @@ export interface ParsedRecurringRow {
   frequency: RecurringFrequency;
   billingDay: number | null;
   billingMonth: number | null;
+  isFixedMonthly: boolean;
   isDuplicate: boolean;
   selected: boolean;
 }
@@ -61,6 +70,7 @@ export interface ParsedInvestmentRow {
   group: string;
   asset: string;
   amount: number;
+  currency: InvestmentCurrency;
   needsAmount: boolean;
   recordedOn?: string;
   isDuplicate: boolean;
@@ -175,6 +185,8 @@ export function parseFinanceText(
   options: {
     targetMonth?: string;
     dedupe?: FinanceDedupeContext;
+    defaultSection?: FinanceImportSection;
+    defaultSettlementPersonName?: string;
   } = {},
 ): FinanceParseResult {
   const targetMonth = options.targetMonth ?? getCurrentMonthKey();
@@ -188,13 +200,27 @@ export function parseFinanceText(
   const investments: ParsedInvestmentRow[] = [];
   const warnings: string[] = [];
 
-  let section: Section = 'none';
+  let section: Section = options.defaultSection ?? 'none';
   let currentPerson: ParsedSettlementPersonBlock | null = null;
   let currentInvestmentMonth = targetMonth;
   let currentInvestmentGroup = 'Investido';
 
   const lines = rawText.replace(/\r\n?/g, '\n').split('\n');
   let seq = 0;
+
+  const ensureDefaultPerson = () => {
+    if (!currentPerson) {
+      currentPerson = {
+        tempId: `sp-${seq++}`,
+        name: options.defaultSettlementPersonName?.trim() || 'Pessoa',
+        allowanceAmount: null,
+        allowanceNeedsValue: false,
+        items: [],
+      };
+      settlements.push(currentPerson);
+    }
+    return currentPerson;
+  };
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -239,8 +265,24 @@ export function parseFinanceText(
     }
 
     // Parse lines inside active section
-    if (section === 'settlements' && currentPerson) {
+    if (section === 'settlements') {
       if (/^total\s*:/i.test(line)) continue;
+      if (!currentPerson && options.defaultSection === 'settlements') {
+        if (/^[+-]/.test(line)) {
+          ensureDefaultPerson();
+        } else {
+          currentPerson = {
+            tempId: `sp-${seq++}`,
+            name: line.replace(/:$/, '').trim(),
+            allowanceAmount: null,
+            allowanceNeedsValue: false,
+            items: [],
+          };
+          settlements.push(currentPerson);
+          continue;
+        }
+      }
+      if (!currentPerson) continue;
 
       // Placeholder allowance: "+ x auxilio"
       const placeholderAllowance = line.match(/^([+-])\s*x\s+(.+)$/i);
@@ -254,7 +296,7 @@ export function parseFinanceText(
         continue;
       }
 
-      // Standard signed item: "-13,6 Panela (24-10) x3" or "+500 auxilio"
+      // Standard signed item: "-50,00 Item exemplo (15-10) x3" or "+500 auxilio"
       const signedMatch = line.match(
         /^([+-])\s*R?\$?\s*(\d+(?:[.,]\d{1,2})?)\s+(.+)$/i,
       );
@@ -426,6 +468,7 @@ export function parseFinanceText(
             : billingMonth && billingMonth >= 1 && billingMonth <= 12
               ? billingMonth
               : null,
+        isFixedMonthly: false,
         isDuplicate,
         selected: !isDuplicate,
       });
@@ -443,8 +486,18 @@ export function parseFinanceText(
         continue;
       }
 
+      // Detect optional currency prefix or trailing tag (US$, USD, $)
+      let currency: InvestmentCurrency = 'BRL';
+      let invLine = line;
+      if (/^(?:US\$|\$|USD\s+)/i.test(invLine)) {
+        currency = 'USD';
+        invLine = invLine.replace(/^(?:US\$|\$|USD)\s*/i, '');
+      } else if (/^R\$\s*/i.test(invLine)) {
+        invLine = invLine.replace(/^R\$\s*/i, '');
+      }
+
       // Group header (no leading number or X placeholder)
-      const assetLineMatch = line.match(
+      const assetLineMatch = invLine.match(
         /^(x|\d+(?:\.\d{3})*(?:[.,]\d{1,2})?)\s+(.+)$/i,
       );
       if (!assetLineMatch) {
@@ -458,6 +511,15 @@ export function parseFinanceText(
       if (typeof parsedVal !== 'number') continue;
 
       let assetRaw = assetLineMatch[2].trim();
+      if (/\b(?:USD|US\$)\b/i.test(assetRaw)) {
+        currency = 'USD';
+        assetRaw = assetRaw
+          .replace(/\(\s*(?:USD|US\$)\s*\)/gi, '')
+          .replace(/\b(?:USD|US\$)\b/gi, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
       let recordedOn: string | undefined;
       const dateMatch = assetRaw.match(/\((\d{1,2})[-/](\d{1,2})\)\s*$/);
       if (dateMatch) {
@@ -484,6 +546,7 @@ export function parseFinanceText(
         group: currentInvestmentGroup,
         asset: assetRaw,
         amount: parsedVal,
+        currency,
         needsAmount,
         recordedOn,
         isDuplicate,

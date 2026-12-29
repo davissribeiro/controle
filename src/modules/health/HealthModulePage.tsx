@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import {
+  AlertTriangle,
   BarChart3,
   BookOpen,
   Dumbbell,
@@ -35,6 +36,7 @@ import {
   formatDateShortPtBr,
   formatSleepDuration,
   formatWeightKg,
+  getMissingHealthFields,
   getTodayIsoDate,
   MEAL_LABELS,
   PERIOD_OPTIONS,
@@ -45,7 +47,7 @@ import { HealthLineChart } from './components/HealthLineChart';
 import { HealthStatsPanel } from './components/HealthStatsPanel';
 
 type HealthTab = 'diary' | 'charts' | 'stats';
-type QuickFilter = 'all' | 'exercise' | 'weight' | 'skipped';
+type QuickFilter = 'all' | 'incomplete' | 'exercise' | 'weight' | 'skipped';
 
 const TABS: Array<{ id: HealthTab; label: string; icon: typeof BookOpen }> = [
   { id: 'diary', label: 'Diário', icon: BookOpen },
@@ -54,6 +56,7 @@ const TABS: Array<{ id: HealthTab; label: string; icon: typeof BookOpen }> = [
 ];
 
 export function HealthModulePage() {
+  const todayIso = getTodayIsoDate();
   const [entries, setEntries] = useState<HealthEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<HealthTab>('diary');
@@ -64,7 +67,7 @@ export function HealthModulePage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<HealthEntry | null>(null);
-  const [defaultFormDate, setDefaultFormDate] = useState<string>(getTodayIsoDate());
+  const [defaultFormDate, setDefaultFormDate] = useState<string>(todayIso);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const loadEntries = useCallback(async () => {
@@ -119,10 +122,24 @@ export function HealthModulePage() {
       .map((item) => item.label);
   }, [entries]);
 
+  const todayEntry = useMemo(
+    () => entries.find((e) => e.date === todayIso) ?? null,
+    [entries, todayIso],
+  );
+
+  const incompletePastCount = useMemo(
+    () =>
+      entries.filter((e) => getMissingHealthFields(e, todayIso).isIncomplete)
+        .length,
+    [entries, todayIso],
+  );
+
   const filteredDiaryEntries = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return periodEntries.filter((entry) => {
-      if (quickFilter === 'exercise') {
+    return entries.filter((entry) => {
+      if (quickFilter === 'incomplete') {
+        if (!getMissingHealthFields(entry, todayIso).isIncomplete) return false;
+      } else if (quickFilter === 'exercise') {
         if (entry.exercise.isRest || entry.exercise.activities.length === 0) {
           return false;
         }
@@ -148,14 +165,9 @@ export function HealthModulePage() {
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [periodEntries, quickFilter, search]);
+  }, [entries, quickFilter, search, todayIso]);
 
-  const todayEntry = useMemo(
-    () => entries.find((e) => e.date === getTodayIsoDate()) ?? null,
-    [entries],
-  );
-
-  const openNewForm = (date = getTodayIsoDate()) => {
+  const openNewForm = (date = todayIso) => {
     const existing = entries.find((e) => e.date === date) ?? null;
     setEditingEntry(existing);
     setDefaultFormDate(date);
@@ -185,10 +197,10 @@ export function HealthModulePage() {
   const inRouter = useInRouterContext();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Saúde"
-        description="Acompanhe seu peso, sono, refeições e exercícios dia a dia com gráficos e estatísticas."
+        description="Registros diários com foco em hoje, além de gráficos e estatísticas nas abas abaixo."
         actions={
           <div className="flex items-center gap-2">
             {inRouter ? (
@@ -202,16 +214,8 @@ export function HealthModulePage() {
               </Link>
             ) : null}
             <Button
-              variant="secondary"
-              id="health-open-charts-btn"
-              onClick={() => setActiveTab('charts')}
-            >
-              <LineChart className="w-4 h-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Gráficos</span>
-            </Button>
-            <Button
               id="health-new-entry-btn"
-              onClick={() => openNewForm(getTodayIsoDate())}
+              onClick={() => openNewForm(todayIso)}
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>{todayEntry ? 'Editar hoje' : 'Registrar hoje'}</span>
@@ -220,7 +224,7 @@ export function HealthModulePage() {
         }
       />
 
-      {/* Tabs & Period Filter */}
+      {/* Tabs & Period Filter (period shown only in Charts and Stats) */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div
           role="tablist"
@@ -252,31 +256,33 @@ export function HealthModulePage() {
           })}
         </div>
 
-        <div
-          aria-label="Filtrar período"
-          className="inline-flex rounded-xl p-1 bg-[var(--surface-card)] border border-[var(--border-subtle)] self-start"
-        >
-          {PERIOD_OPTIONS.map((opt) => {
-            const active = period === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                id={`health-period-${opt.value}`}
-                aria-pressed={active}
-                onClick={() => setPeriod(opt.value)}
-                className={cn(
-                  'px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer',
-                  active
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-soft-fg)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                )}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        {activeTab !== 'diary' ? (
+          <div
+            aria-label="Filtrar período"
+            className="inline-flex rounded-xl p-1 bg-[var(--surface-card)] border border-[var(--border-subtle)] self-start"
+          >
+            {PERIOD_OPTIONS.map((opt) => {
+              const active = period === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  id={`health-period-${opt.value}`}
+                  aria-pressed={active}
+                  onClick={() => setPeriod(opt.value)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer',
+                    active
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-soft-fg)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
       {loading ? (
@@ -291,7 +297,7 @@ export function HealthModulePage() {
           description="Comece anotando peso, sono, refeições e exercício de hoje, ou importe seu histórico em texto com pré-visualização."
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button onClick={() => openNewForm(getTodayIsoDate())}>
+              <Button onClick={() => openNewForm(todayIso)}>
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Criar primeiro registro</span>
               </Button>
@@ -309,43 +315,30 @@ export function HealthModulePage() {
         />
       ) : (
         <>
-          {/* Compact Summary Strip */}
-          {activeTab === 'diary' && periodEntries.length > 0 ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <Card className="p-4 space-y-1">
-                <p className="text-xs text-[var(--text-muted)]">Último peso</p>
-                <p className="text-lg font-semibold font-tabular text-[var(--text-primary)]">
-                  {formatWeightKg(stats.weight.latest)}
-                </p>
-              </Card>
-              <Card className="p-4 space-y-1">
-                <p className="text-xs text-[var(--text-muted)]">Sono médio</p>
-                <p className="text-lg font-semibold font-tabular text-[var(--text-primary)]">
-                  {formatSleepDuration(stats.sleep.averageMinutes)}
-                </p>
-              </Card>
-              <Card className="p-4 space-y-1">
-                <p className="text-xs text-[var(--text-muted)]">Exercício / semana</p>
-                <p className="text-lg font-semibold font-tabular text-[var(--text-primary)]">
-                  {new Intl.NumberFormat('pt-BR', {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 1,
-                  }).format(stats.exercise.averageDaysPerWeek)}{' '}
-                  d
-                </p>
-              </Card>
-              <Card className="p-4 space-y-1">
-                <p className="text-xs text-[var(--text-muted)]">Dias c/ ref. pulada</p>
-                <p className="text-lg font-semibold font-tabular text-[var(--text-primary)]">
-                  {stats.meals.daysWithAnySkipped}
-                </p>
-              </Card>
-            </div>
-          ) : null}
-
           {/* TAB: DIARY */}
           {activeTab === 'diary' ? (
             <div className="space-y-4">
+              {/* Today Highlight Card when today has not been logged yet */}
+              {!todayEntry ? (
+                <Card className="border-[var(--accent-primary)]/40 bg-[var(--accent-soft)]/45 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <Badge tone="teal">Hoje</Badge>
+                      <span className="text-sm font-semibold text-[var(--text-primary)]">
+                        {formatDateShortPtBr(todayIso)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Ainda não há registro para hoje. Toque para anotar refeições, exercício, peso ou sono.
+                    </p>
+                  </div>
+                  <Button size="sm" onClick={() => openNewForm(todayIso)}>
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <span>Preencher hoje</span>
+                  </Button>
+                </Card>
+              ) : null}
+
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="relative flex-1 max-w-sm">
                   <Search
@@ -366,6 +359,12 @@ export function HealthModulePage() {
                   {(
                     [
                       ['all', 'Todos'],
+                      [
+                        'incomplete',
+                        incompletePastCount > 0
+                          ? `Pendentes (${incompletePastCount})`
+                          : 'Pendentes',
+                      ],
                       ['exercise', 'Com treino'],
                       ['weight', 'Com peso'],
                       ['skipped', 'Ref. pulada'],
@@ -399,7 +398,6 @@ export function HealthModulePage() {
                     onClick={() => {
                       setSearch('');
                       setQuickFilter('all');
-                      setPeriod('all');
                     }}
                   >
                     Limpar filtros
@@ -418,9 +416,20 @@ export function HealthModulePage() {
                     );
                     const skippedCount = countSkippedMealsInEntry(entry);
                     const isDeleting = pendingDeleteId === entry.id;
+                    const isToday = entry.date === todayIso;
+                    const missing = getMissingHealthFields(entry, todayIso);
 
                     return (
-                      <Card key={entry.id} className="space-y-3.5">
+                      <Card
+                        key={entry.id}
+                        className={cn(
+                          'space-y-3.5',
+                          isToday &&
+                            'border-[var(--accent-primary)]/50 ring-1 ring-[var(--accent-primary)]/20',
+                          missing.isIncomplete &&
+                            'border-amber-300 dark:border-amber-700/80 bg-amber-50/45 dark:bg-amber-950/20',
+                        )}
+                      >
                         {/* Entry Header */}
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1">
@@ -428,16 +437,22 @@ export function HealthModulePage() {
                               <h2 className="text-base font-semibold text-[var(--text-primary)]">
                                 {formatDateShortPtBr(entry.date)}
                               </h2>
-                              {entry.date === getTodayIsoDate() ? (
-                                <Badge tone="teal">Hoje</Badge>
+                              {isToday ? <Badge tone="teal">Hoje</Badge> : null}
+                              {missing.isIncomplete ? (
+                                <Badge tone="amber">
+                                  <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                                  Faltando: {missing.summary}
+                                </Badge>
                               ) : null}
                               {entry.exercise.isRest ? (
                                 <Badge>Descanso</Badge>
                               ) : entry.exercise.activities.length > 0 ? (
-                                <Badge tone="emerald">
-                                  <Dumbbell className="w-3 h-3" aria-hidden="true" />
-                                  {entry.exercise.activities.join(', ')}
-                                </Badge>
+                                entry.exercise.activities.map((activity, idx) => (
+                                  <Badge key={`${activity}-${idx}`} tone="emerald">
+                                    <Dumbbell className="w-3 h-3" aria-hidden="true" />
+                                    {activity}
+                                  </Badge>
+                                ))
                               ) : null}
                               {skippedCount > 0 ? (
                                 <Badge tone="amber">

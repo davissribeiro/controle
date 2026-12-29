@@ -18,9 +18,13 @@ describe('FinanceModulePage', () => {
       expect(screen.getByText(/nenhum gasto neste mês/i)).toBeInTheDocument();
     });
 
-    // Add expense with free-form custom category + optional note
+    // Add expense with custom category via dropdown ("Outros") + optional note
     await user.click(document.getElementById('expense-new-btn')!);
     await user.type(document.getElementById('expense-amount')!, '42,50');
+    await user.selectOptions(
+      document.getElementById('expense-category-select')!,
+      '__other__',
+    );
     await user.type(document.getElementById('expense-category')!, 'Pet');
     await user.type(document.getElementById('expense-note')!, 'Ração do mês');
     await user.click(document.getElementById('expense-save-btn')!);
@@ -32,8 +36,8 @@ describe('FinanceModulePage', () => {
     expect(screen.getByText('Ração do mês')).toBeInTheDocument();
     expect(screen.getAllByText(/R\$\s*42,50/).length).toBeGreaterThanOrEqual(1);
 
-    // Switch to Recurring and add a monthly subscription
-    await user.click(document.getElementById('finance-tab-recurring')!);
+    // Switch to Recurring sub-tab inside Gastos and add a monthly subscription
+    await user.click(document.getElementById('expenses-subtab-recurring')!);
     await user.click(document.getElementById('recurring-new-btn')!);
     await user.type(document.getElementById('rec-name')!, 'Academia');
     await user.type(document.getElementById('rec-amount')!, '99,90');
@@ -43,7 +47,7 @@ describe('FinanceModulePage', () => {
     await waitFor(() => {
       expect(screen.getByText('Academia')).toBeInTheDocument();
     });
-    expect(screen.getByText('Vence neste mês')).toBeInTheDocument();
+    expect(screen.queryByText('Vence neste mês')).not.toBeInTheDocument();
 
     // Switch to Bills, add fixed bill, verify recurring is shown, mark paid, then advance month -> reset!
     await user.click(document.getElementById('finance-tab-bills')!);

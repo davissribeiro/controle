@@ -7,7 +7,6 @@ import {
   Download,
   Lock,
   TrendingUp,
-  X,
 } from 'lucide-react';
 import type {
   FinanceExpense,
@@ -21,6 +20,7 @@ import {
   EmptyState,
   cn,
 } from '@/components/ui/primitives';
+import { Modal } from '@/components/ui/Modal';
 import {
   calculateMonthlyEquivalent,
   formatCurrencyBrl,
@@ -471,62 +471,17 @@ export function FinanceStatsTab({
       </Card>
 
       {/* Export Summary Modal */}
-      {exportOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="finance-export-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setExportOpen(false);
-          }}
-        >
-          <div className="w-full sm:max-w-2xl max-h-[90dvh] flex flex-col bg-[var(--surface-card)] rounded-t-3xl sm:rounded-2xl border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0">
-              <div>
-                <h2 id="finance-export-title" className="text-base font-semibold">
-                  Resumo financeiro para análise
-                </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Texto estruturado pronto para copiar ou salvar em arquivo.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar exportação"
-                onClick={() => setExportOpen(false)}
-                className="p-2 rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {patrimonyUnlockedForExport && netWorthSeries.length > 0 ? (
-                <label className="flex items-center gap-2.5 text-sm text-[var(--text-primary)] cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={includeInvestments}
-                    onChange={(e) => setIncludeInvestments(e.target.checked)}
-                    className="rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
-                  />
-                  <span>Incluir evolução patrimonial neste resumo</span>
-                </label>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)]">
-                  Por segurança, os dados de patrimônio ficam fora do resumo enquanto estiverem bloqueados.
-                </p>
-              )}
-
-              <pre
-                id="finance-export-preview"
-                className="whitespace-pre-wrap rounded-xl bg-[var(--surface-canvas)] border border-[var(--border-subtle)] p-4 text-xs font-tabular text-[var(--text-primary)] max-h-80 overflow-y-auto"
-              >
-                {exportText}
-              </pre>
-            </div>
-
-            <div className="px-5 py-4 safe-bottom border-t border-[var(--border-subtle)] flex flex-wrap justify-end gap-2 shrink-0">
+      <Modal
+        open={exportOpen}
+        title="Resumo financeiro para análise"
+        subtitle="Texto estruturado pronto para copiar ou salvar em arquivo."
+        titleId="finance-export-title"
+        maxWidthClass="sm:max-w-2xl"
+        bodyClassName="p-5"
+        isDirty={false}
+        onClose={() => setExportOpen(false)}
+        footer={
+            <div className="flex flex-wrap justify-end gap-2">
               <Button
                 variant="secondary"
                 id="finance-export-copy-btn"
@@ -543,9 +498,33 @@ export function FinanceStatsTab({
                 <span>Baixar .md</span>
               </Button>
             </div>
+          }
+        >
+          <div className="space-y-4">
+            {patrimonyUnlockedForExport && netWorthSeries.length > 0 ? (
+              <label className="flex items-center gap-2.5 text-sm text-[var(--text-primary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={includeInvestments}
+                  onChange={(e) => setIncludeInvestments(e.target.checked)}
+                  className="rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
+                />
+                <span>Incluir evolução patrimonial neste resumo</span>
+              </label>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)]">
+                Por segurança, os dados de patrimônio ficam fora do resumo enquanto estiverem bloqueados.
+              </p>
+            )}
+
+            <pre
+              id="finance-export-preview"
+              className="whitespace-pre-wrap rounded-xl bg-[var(--surface-canvas)] border border-[var(--border-subtle)] p-4 text-xs font-tabular text-[var(--text-primary)] max-h-80 overflow-y-auto"
+            >
+              {exportText}
+            </pre>
           </div>
-        </div>
-      ) : null}
+        </Modal>
     </div>
   );
 }

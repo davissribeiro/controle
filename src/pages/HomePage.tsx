@@ -128,7 +128,7 @@ export function HomePage() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4 sm:space-y-7 min-w-0">
       <PageHeader
         title="Seu painel pessoal"
         description={`${todayLabel} · Escolha uma área abaixo para acompanhar ou registrar seus dados.`}
@@ -151,7 +151,7 @@ export function HomePage() {
       ) : (
         <section
           aria-label="Áreas ativas"
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 min-w-0"
         >
           {enabledModules.map((mod) => {
             const Icon = mod.icon;
@@ -164,17 +164,17 @@ export function HomePage() {
                 key={mod.id}
                 to={mod.basePath}
                 id={`home-module-card-${mod.id}`}
-                className="group block focus:outline-none rounded-2xl"
+                className="group block min-w-0 focus:outline-none rounded-2xl"
               >
                 <Card
                   interactive
-                  className="h-full flex flex-col justify-between gap-5"
+                  className="h-full min-w-0 p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-5"
                 >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
+                  <div className="space-y-2.5 sm:space-y-4 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
                       <div
                         className={cn(
-                          'w-11 h-11 rounded-xl flex items-center justify-center',
+                          'w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0',
                           accent.iconBg,
                           accent.iconText,
                         )}
@@ -182,22 +182,22 @@ export function HomePage() {
                         <Icon className="w-5 h-5" aria-hidden="true" />
                       </div>
                       <ArrowRight
-                        className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5"
+                        className="w-4 h-4 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5"
                         aria-hidden="true"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1 min-w-0">
                       <h2 className="text-base font-semibold text-[var(--text-primary)]">
                         {mod.name}
                       </h2>
-                      <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                         {mod.description}
                       </p>
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                    <span className="truncate font-medium text-[var(--text-secondary)]">
+                  <div className="pt-2.5 sm:pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs text-[var(--text-muted)] min-w-0">
+                    <span className="truncate font-medium text-[var(--text-secondary)] min-w-0">
                       {hint ?? 'Abrir área'}
                     </span>
                     <span className="font-tabular shrink-0">
@@ -212,18 +212,18 @@ export function HomePage() {
       )}
 
       {/* Quick Start / Data Tools Banner */}
-      <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-start gap-3">
+      <Card className="min-w-0 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+        <div className="flex items-start gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-soft-fg)] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" aria-hidden="true" />
           </div>
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0">
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">
               {totalRecords === 0
                 ? 'Espaço limpo pronto para começar'
                 : 'Seus dados sempre sob seu controle'}
             </h2>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
               {totalRecords === 0
                 ? 'Importe seus históricos de saúde ou finanças em texto, ou ative a sincronização na nuvem quando quiser.'
                 : 'Você pode importar novos arquivos, baixar um backup completo em JSON ou personalizar quais áreas exibir.'}
