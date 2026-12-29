@@ -15,6 +15,7 @@ android/capacitor-cordova-android-plugins/build/
 android/local.properties
 *.apk
 !downloads/controle.apk
+*.aab
 *.jks
 *.keystore
 *.p12

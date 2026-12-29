@@ -15,6 +15,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=0
+          for var in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Secret correspondente a $var não configurado ou vazio."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
@@ -31,27 +49,39 @@ jobs:
 
       - name: Restore signing keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/controle-release.jks
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Secret KEYSTORE_BASE64 não configurado."
-            exit 1
-          fi
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/controle-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
 
       - name: Build Signed Android Release APK
         env:
-          KEYSTORE_PATH: ${{ runner.temp }}/controle-release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/controle-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           ./android/gradlew -p android assembleRelease --no-daemon
           cp android/app/build/outputs/apk/release/app-release.apk controle.apk
 
+      - name: Verify APK signing certificate
+        run: |
+          if keytool -printcert -jarfile controle.apk 2>/dev/null | grep -E "Owner:|SHA256:"; then
+            exit 0
+          fi
+          # minSdkVersion 24+ uses APK Signature Scheme v2/v3 only (no v1 JAR signature)
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::APK sem assinatura v1 (JAR) e apksigner não encontrado para validar assinatura v2/v3."
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs controle.apk | grep -E "DN:|SHA-256 digest:"
+
       - name: Clean up signing keystore
         if: always()
-        run: rm -f "${{ runner.temp }}/controle-release.jks"
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/controle-release.jks
+        run: rm -f "$ANDROID_KEYSTORE_PATH"
 
       - name: Upload APK to Release
         uses: softprops/action-gh-release@v2
