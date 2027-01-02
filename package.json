@@ -1,9 +1,9 @@
 {
   "name": "controle",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "type": "module",
-  "description": "Aplicativo modular de controle pessoal: saúde, compromissos e finanças.",
+  "description": "Aplicativo modular de controle pessoal: notas, saúde, compromissos e finanças.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

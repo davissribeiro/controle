@@ -6,16 +6,22 @@ Aplicativo pessoal *offline-first* (local-first) para web, PWA e WebView mobile 
 
 ## Principais módulos e funcionalidades
 
-1. **Saúde (`/saude`)**
+1. **Notas (`/notas`)**
+   - Anotações rápidas em **Texto livre** ou **Tópicos** (com marcação/checkbox opcional, reordenação simples e fixação no topo).
+   - **Listas automáticas no texto livre:** linhas iniciadas por `-`, `–`, `. `, `•` ou `*` são identificadas e renderizadas como lista (com continuação automática ao pressionar `Enter`).
+   - **Links clicáveis:** detecção automática de URLs (`https://`, `http://`, `www.`) com abertura segura no navegador ou via `@capacitor/browser` no Android.
+   - **Subaba Privadas:** protegida com o **mesmo PIN numérico ou padrão gráfico 3×3** do Financeiro, com bloqueio automático ao sair da aba ou minimizar o app e busca totalmente isolada das notas comuns.
+
+2. **Saúde (`/saude`)**
    - Registro diário com peso (+ observação), horário de sono `h-h` atravessando a meia-noite (+ observação), 4 refeições diárias com marcação de **"Pulei"** e exercício físico ou **"Descanso"**.
    - Gráficos de evolução de **peso** e **horas de sono**, além de estatísticas gerais (dias que pulou cada refeição, média semanal de exercícios, sequências e atividades mais frequentes).
 
-2. **Compromissos (`/compromissos`)**
+3. **Compromissos (`/compromissos`)**
    - Visão em **calendário mensal** e lista de próximos compromissos com título, data, hora e observações.
    - **Múltiplos lembretes configuráveis por compromisso** (ex.: *no dia anterior às Xh*, *Xh antes*, *X min antes*, *X dias antes*, *na hora*).
    - Agendamento automático via Web Notifications (navegador) ou **Capacitor Local Notifications** (em segundo plano no Android/iOS).
 
-3. **Financeiro (`/financeiro`)**
+4. **Financeiro (`/financeiro`)**
    - **Gastos do mês:** lançamento por categorias predefinidas ou personalizadas livremente, com observação opcional e opção de parcelamento.
    - **Contas pessoais:** contas fixas com dia de vencimento e **reset mensal automático** das marcações de pago.
    - **Recorrentes:** assinaturas mensais, trimestrais e anuais com projeção do impacto mensal.
@@ -23,9 +29,9 @@ Aplicativo pessoal *offline-first* (local-first) para web, PWA e WebView mobile 
    - **Investimentos e patrimônio:** snapshots mensais por grupos (*Reserva*, *Investido*, *Fluxo de caixa*, *Apostas* ou customizados), protegidos por **PIN numérico ou padrão gráfico 3×3** obrigatório no primeiro acesso (armazenado via hash PBKDF2-SHA256 com *salt* e bloqueio automático ao sair da aba).
    - **Estatísticas:** evolução de gastos, comparativo mês a mês, média por categoria, evolução patrimonial (mediante desbloqueio do PIN/padrão) e exportação em **Markdown limpo** pronta para análise externa com IA.
 
-4. **Importação, Backup e Nuvem (`/dados` e `/configuracoes`)**
+5. **Importação, Backup e Nuvem (`/dados` e `/configuracoes`)**
    - Importadores tolerantes de `.txt` para o histórico de **Saúde** e **Financeiro** com pré-visualização editável e deduplicação.
-   - Exportação e restauração completa em JSON local.
+   - Exportação e restauração completa em JSON local (incluindo Notas).
    - Backup automático e sincronização bidirecional entre dispositivos com **Conta Google** (opcional — o app funciona integralmente offline sem conta).
 
 ---
@@ -108,6 +114,7 @@ Consulte o passo a passo completo em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md
 Execute esta validação manual após grandes alterações ou antes de gerar uma nova versão mobile:
 
 - [ ] **Início limpo:** abrir o app sem dados prévios e confirmar que não há registros pessoais pré-carregados; verificar estados vazios com atalhos para criar e importar.
+- [ ] **Notas:** confirmar que **Notas** aparece em primeiro lugar (antes de **Saúde**); criar uma nota em texto livre usando `- ` e `. ` para listas + um link `https://`, criar uma nota em **Tópicos** com itens marcáveis e validar a subaba **Privadas** com o mesmo PIN/padrão do Financeiro (com bloqueio automático ao sair).
 - [ ] **Saúde:** registrar um dia com peso, sono atravessando a meia-noite (`01:30-09:20`), refeições (incluindo pelo menos uma marcada como *Pulei*) e exercício/descanso; verificar gráficos de peso/sono e contadores estatísticos.
 - [ ] **Compromissos:** criar um compromisso com observação e 2+ lembretes (*dia anterior às 20:00* + *1h antes*); conferir exibição no calendário mensal, na lista *Próximos* e solicitação de permissão de notificações (Web ou Capacitor).
 - [ ] **Financeiro — Gastos & Categorias:** criar gasto em categoria predefinida e em categoria customizada nova; confirmar filtros e soma mensal.

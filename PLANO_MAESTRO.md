@@ -30,7 +30,7 @@
 | 11 | 8 | [x] | Notas — Modelo de dados, migração de schema, trava compartilhada e regras Firestore | Complexa | **Gemini 4 Neon** | Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini Helium |
 | 12 | 9 | [x] | Notas — Módulo completo (Texto livre com listas ./-, Tópicos, Links e subaba Privadas) | Complexa | **Gemini 4 Neon** | Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini Helium |
 | 13 | 10 | [x] | Notas — Refinamento de UI/UX mobile-first e validação ponta a ponta | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Hydrogen |
-| 14 | 11 | [ ] | Release do Controle com Notas (Web, APK assinado e atualização HubIA) | Intermediária | **Gemini 4 Hydrogen** | - |
+| 14 | 11 | [x] | Release do Controle com Notas (Web, APK assinado e atualização HubIA) | Intermediária | **Gemini 4 Hydrogen** | - |
 
 ## Detalhamento
 
@@ -203,8 +203,8 @@
 - Alternativas: Gemini 4 Carbon, Gemini 4 Hydrogen
 - Placares: LiveBench 2.0 · Design: Gemini 4 Neon 81.7, Gemini 4 Carbon 80.8, Gemini 4 Hydrogen 77.8 | Reference-Based Design: Gemini 4 Carbon 1807 (high), Gemini 4 Neon 1803 (xhigh), Gemini Helium 1794 (xhigh) | WebDev Arena: Gemini 4 Neon 1759 (xhigh), Gemini 4 Carbon 1757 (high), Gemini Helium 1755 (xhigh)
 
-## [ ] Etapa 14: Release do Controle com Notas (Web, APK assinado e atualização HubIA)
-- Situação: Não iniciada
+## [x] Etapa 14: Release do Controle com Notas (Web, APK assinado e atualização HubIA)
+- Situação: Concluída
 - Depende de: etapa 13
 - Objetivo: Incrementar `versionCode` e `versionName` em `android/app/build.gradle` e `package.json`, validar build web/PWA e Capacitor, fazer deploy web (se aplicável), integrar na `main` e publicar tag anotada `v1.6` para gerar o APK universal assinado via GitHub Actions com a keystore fixa (`ANDROID_KEYSTORE_*`), atualizando a documentação do projeto e registrando eventual ajuste de descrição no HubIA (`www/apps.json`) como pendência/prompt separado sem alterar outro repositório.
 - Entrega verificável: Branch `main` atualizada, Release `v1.6` com `controle.apk` assinado publicado no GitHub e detectável pelo HubIA, e README/docs atualizados.

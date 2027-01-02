@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Controle — Gestão Pessoal",
   "short_name": "Controle",
-  "description": "Aplicativo pessoal modular para acompanhar saúde, compromissos e finanças em um só lugar.",
+  "description": "Aplicativo pessoal modular para organizar notas, saúde, compromissos e finanças em um só lugar.",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",

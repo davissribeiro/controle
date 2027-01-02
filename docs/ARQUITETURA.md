@@ -40,14 +40,18 @@ controle/
 │   ├── core/
 │   │   ├── modules/             # Contrato AppModule e ModuleRegistry
 │   │   ├── notifications/       # Contrato de agendamento de lembretes (Web/Capacitor)
+│   │   ├── platform/            # Abertura segura de links, PWA e compartilhamento
 │   │   ├── preferences/         # Contexto de tema e módulos ativos (persistido em app_meta)
+│   │   ├── security/            # Trava compartilhada PIN/padrão (PBKDF2-SHA256 com salt)
 │   │   ├── storage/             # Esquema IndexedDB, migrações e Repository<T> genérico
 │   │   ├── sync/                # Contrato SyncAdapter e estados de sincronização
 │   │   └── types/               # Entidades de domínio e base SyncableRecord
 │   ├── components/
 │   │   ├── layout/              # AppShell (sidebar desktop, bottom nav mobile, top bar)
+│   │   ├── security/            # PrivateLockGate compartilhado (Investimentos e Notas Privadas)
 │   │   └── ui/                  # Primitivos do design system (Button, Card, Badge, EmptyState)
 │   ├── modules/
+│   │   ├── notes/               # Módulo Notas (Etapas 11–13, primeiro da lista)
 │   │   ├── health/              # Módulo Saúde (Etapa 2)
 │   │   ├── appointments/        # Módulo Compromissos (Etapa 3)
 │   │   ├── finance/             # Módulo Financeiro (Etapas 4, 5 e 6)
@@ -61,7 +65,7 @@ controle/
 │   ├── index.css                # Tokens de cor, tipografia, superfícies claro/escuro
 │   └── main.tsx
 ├── server.js                    # Servidor estático SPA com fallback e /healthz
-├── PLANO_MAESTRO.md             # Plano de 10 etapas acompanhado pelo Maestro
+├── PLANO_MAESTRO.md             # Plano acompanhado pelo Maestro
 └── AGENTS.md                    # Regras de acompanhamento do projeto
 ```
 
@@ -70,7 +74,7 @@ controle/
 ## 4. Esquema de dados e IndexedDB versionado
 
 - **Nome do banco:** `controle-app-db`
-- **Versão atual:** `1` (`DB_VERSION = 1` em `src/core/storage/db.ts`)
+- **Versão atual:** `2` (`DB_VERSION = 2` em `src/core/storage/db.ts`)
 - **Estratégia de migração:** cada aumento de versão executa apenas o bloco incremental `if (oldVersion < N)` dentro de `upgrade()`, preservando registros existentes.
 
 ### 4.1 Base comum (`SyncableRecord`)
@@ -89,10 +93,11 @@ export interface SyncableRecord {
 }
 ```
 
-### 4.2 Stores do IndexedDB (v1)
+### 4.2 Stores do IndexedDB (v2)
 
 | Store | KeyPath | Índices | Finalidade |
 |---|---|---|---|
+| `notes` | `id` | `by_updatedAt`, `by_format` | Notas pessoais em texto livre (`text`, com detecção de listas `.`/`-` e links) ou `topics` (itens marcáveis), com `isPrivate` e `pinned` |
 | `health_entries` | `id` | `by_date` (unique), `by_updatedAt` | Registro diário de peso (c/ obs.), sono (`h-h` atravessando meia-noite + obs.), 4 refeições (c/ flag `skipped` para "pulei") e exercício/descanso |
 | `appointments` | `id` | `by_startAt`, `by_date`, `by_updatedAt` | Compromissos com data, hora, título, observações e lista de múltiplos lembretes configuráveis |
 | `finance_expenses` | `id` | `by_month`, `by_category`, `by_updatedAt` | Gastos mensais por categoria (predefinida ou livre), valor e observação opcional |
@@ -100,16 +105,16 @@ export interface SyncableRecord {
 | `finance_bills` | `id` | `by_dueDay`, `by_updatedAt` | Contas pessoais fixas (ex.: Vivo, Nubank, Fies) e vínculo opcional com Acertos |
 | `finance_bill_checks` | `id` | `by_month`, `by_billId` | Marcações de pago por `billId + YYYY-MM` — garante reset automático natural a cada mês |
 | `finance_recurring` | `id` | `by_frequency`, `by_updatedAt` | Assinaturas e cobranças recorrentes (`monthly`, `quarterly`, `annual`) com dia/mês de cobrança |
-| `finance_settlement_people` | `id` | `by_updatedAt` | Pessoas de acerto (ex.: Pai/Mãe, Irmã), janela de acerto flexível (ex.: dias 08–10) e auxílio opcional |
+| `finance_settlement_people` | `id` | `by_updatedAt` | Pessoas de acerto (ex.: Pais, Irmã), janela de acerto flexível (ex.: dias 08–10) e auxílio opcional |
 | `finance_settlement_items` | `id` | `by_person_month`, `by_month`, `by_updatedAt` | Lançamentos de acerto (`credit`/`debit`), data, controle de parcelas (`installmentsRemaining`/`installmentsTotal`) e `seriesId` para rolagem mensal |
 | `finance_investments` | `id` | `by_month`, `by_updatedAt` | Snapshots mensais de patrimônio agrupados (Reserva, Investido, Fluxo de caixa, Apostas ou grupos customizados) |
-| `app_meta` | `key` | — | Preferências (`theme`, `disabledModules`), hash/salt do PIN/padrão de Investimentos e estado da última sincronização |
+| `app_meta` | `key` | — | Preferências (`theme`, `disabledModules`), hash/salt compartilhado do PIN/padrão (`investments_lock`) e estado da última sincronização |
 
 ### 4.3 Regras importantes de domínio já refletidas no modelo
 
 - **Reset mensal de Contas Pessoais:** em vez de apagar marcações antigas, o status de pago vive em `finance_bill_checks` indexado por `month` (`YYYY-MM`). Ao virar o mês, todas as contas aparecem desmarcadas automaticamente e o histórico anterior permanece consultável.
 - **Rolagem de parcelas em Acertos:** cada lançamento parcelado guarda `seriesId`, `installmentsTotal` e `installmentsRemaining`. Ao gerar o mês seguinte, itens com `installmentsRemaining > 1` são projetados com `installmentsRemaining - 1` de forma idempotente (evitando duplicação pelo par `seriesId + month`).
-- **Proteção da aba de Investimentos:** o PIN ou padrão gráfico nunca é salvo em texto puro — armazena-se `{ type: 'pin' | 'pattern', hash, salt }` em `app_meta` (derivado via Web Crypto na Etapa 5). O estado desbloqueado vive apenas em memória da sessão e trava novamente ao sair da aba ou reabrir o app.
+- **Proteção compartilhada (Investimentos e Notas Privadas):** o PIN ou padrão gráfico nunca é salvo em texto puro — armazena-se `{ type: 'pin' | 'pattern', hash, salt }` em `app_meta` (`investments_lock`, derivado via Web Crypto PBKDF2-SHA256). O estado desbloqueado vive apenas em memória da sessão e trava novamente ao sair da aba, minimizar o app ou reabrir.
 - **Lembretes múltiplos em Compromissos:** cada compromisso aceita um array `reminders` combinando quantas regras o usuário quiser (`day_before_at`, `hours_before`, `days_before`, `at_time`).
 
 ---

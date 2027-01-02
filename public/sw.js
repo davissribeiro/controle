@@ -1,4 +1,4 @@
-const CACHE_NAME = 'controle-app-v1';
+const CACHE_NAME = 'controle-app-v2';
 const CORE_SHELL_URLS = [
   '/',
   '/index.html',
