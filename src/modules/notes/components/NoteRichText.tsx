@@ -37,11 +37,11 @@ export function LinkedText({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => handleLinkClick(e, token.href)}
-            className="inline-flex items-baseline gap-0.5 text-[var(--accent-primary)] underline decoration-[var(--accent-primary)]/50 underline-offset-2 hover:decoration-[var(--accent-primary)] break-all"
+            className="text-[var(--accent-primary)] underline decoration-[var(--accent-primary)]/50 underline-offset-2 hover:decoration-[var(--accent-primary)] break-all"
           >
-            <span>{token.label}</span>
+            {token.label}
             <ExternalLink
-              className="w-3 h-3 shrink-0 self-center opacity-75"
+              className="inline w-3 h-3 ml-0.5 mb-0.5 opacity-75 align-baseline"
               aria-hidden="true"
             />
           </a>
@@ -78,7 +78,7 @@ export function FreeformNoteContent({
   return (
     <div
       className={cn(
-        'space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed break-words',
+        'space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed break-words [overflow-wrap:anywhere]',
         className,
       )}
     >

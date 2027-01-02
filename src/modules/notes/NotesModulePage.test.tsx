@@ -98,5 +98,57 @@ describe('NotesModulePage integration', () => {
       await screen.findByText('Notas privadas bloqueadas'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Cofre pessoal')).not.toBeInTheDocument();
+
+    // Unlock again, then simulate app going to background -> must re-lock immediately
+    await user.type(document.getElementById('lock-unlock-pin')!, '4321');
+    await user.click(document.getElementById('lock-unlock-submit')!);
+    expect(await screen.findByText('Cofre pessoal')).toBeInTheDocument();
+
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(
+      await screen.findByText('Notas privadas bloqueadas'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Cofre pessoal')).not.toBeInTheDocument();
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: false,
+    });
+  });
+
+  it('shows Fixada badge on pinned notes and filters cleanly by format', async () => {
+    const user = userEvent.setup();
+    render(<NotesModulePage />);
+
+    // Create a pinned freeform note
+    await user.click(await screen.findByRole('button', { name: /nova nota/i }));
+    await user.type(document.getElementById('note-title-input')!, 'Nota fixa');
+    await user.type(document.getElementById('note-content-textarea')!, 'Importante');
+    await user.click(document.getElementById('note-toggle-pinned')!);
+    await user.click(document.getElementById('note-save-btn')!);
+
+    expect(await screen.findByText('Fixada')).toBeInTheDocument();
+
+    // Create a topics note
+    await user.click(document.getElementById('notes-new-btn')!);
+    await user.click(document.getElementById('note-format-topics')!);
+    await user.type(document.getElementById('note-title-input')!, 'Compras');
+    await user.type(document.getElementById('note-new-topic-input')!, 'Pão{Enter}');
+    await user.click(document.getElementById('note-save-btn')!);
+
+    expect(await screen.findByText('Compras')).toBeInTheDocument();
+
+    // Filter to topics only
+    await user.click(document.getElementById('notes-filter-topics')!);
+    expect(screen.getByText('Compras')).toBeInTheDocument();
+    expect(screen.queryByText('Nota fixa')).not.toBeInTheDocument();
+
+    // Filter to freeform text only
+    await user.click(document.getElementById('notes-filter-text')!);
+    expect(screen.getByText('Nota fixa')).toBeInTheDocument();
+    expect(screen.queryByText('Compras')).not.toBeInTheDocument();
   });
 });

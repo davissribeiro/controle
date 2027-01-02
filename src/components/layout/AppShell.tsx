@@ -352,22 +352,22 @@ export function AppShell() {
           aria-label="Navegação móvel"
           className="md:hidden fixed bottom-0 left-0 right-0 w-full max-w-[100vw] overflow-hidden z-30 safe-bottom bg-[var(--surface-card)]/95 backdrop-blur-md border-t border-[var(--border-subtle)]"
         >
-          <div className="flex items-stretch justify-around h-16 px-2 w-full max-w-full overflow-hidden">
+          <div className="flex items-stretch justify-around gap-0.5 h-16 px-1.5 w-full max-w-full overflow-hidden">
             <NavLink
               to="/"
               end
               id="nav-mobile-home"
               className={({ isActive }) =>
                 cn(
-                  'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium rounded-xl my-1.5 min-w-0',
+                  'flex flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] sm:text-[11px] font-medium rounded-xl my-1.5 min-w-0 leading-tight',
                   isActive
                     ? 'text-[var(--accent-primary)] bg-[var(--accent-soft)]/70'
                     : 'text-[var(--text-muted)]',
                 )
               }
             >
-              <Home className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="truncate max-w-full px-1">Início</span>
+              <Home className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              <span className="truncate max-w-full px-0.5">Início</span>
             </NavLink>
 
             {enabledModules.map((mod) => {
@@ -380,15 +380,15 @@ export function AppShell() {
                   id={`nav-mobile-${mod.id}`}
                   className={({ isActive }) =>
                     cn(
-                      'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium rounded-xl my-1.5 min-w-0',
+                      'flex flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] sm:text-[11px] font-medium rounded-xl my-1.5 min-w-0 leading-tight',
                       isActive
                         ? `${accent.activeNav} bg-[var(--surface-subtle)]`
                         : 'text-[var(--text-muted)]',
                     )
                   }
                 >
-                  <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  <span className="truncate max-w-full px-1">
+                  <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                  <span className="truncate max-w-full px-0.5">
                     {mod.shortName}
                   </span>
                 </NavLink>

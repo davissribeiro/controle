@@ -19,6 +19,7 @@ import {
   Pencil,
   Pin,
   Plus,
+  Share2,
   X,
 } from 'lucide-react';
 import { createId } from '@/core/storage/repository';
@@ -48,10 +49,11 @@ interface NoteEditorModalProps {
   defaultPrivate: boolean;
   onClose: () => void;
   onSave: (input: SaveNoteInput, editingId?: string) => Promise<void>;
+  onShare?: (note: Note) => Promise<void>;
 }
 
 const INPUT_CLASS =
-  'w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/20';
+  'w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/20';
 
 export function NoteEditorModal({
   open,
@@ -60,6 +62,7 @@ export function NoteEditorModal({
   defaultPrivate,
   onClose,
   onSave,
+  onShare,
 }: NoteEditorModalProps) {
   const [title, setTitle] = useState('');
   const [format, setFormat] = useState<NoteFormat>(defaultFormat);
@@ -155,7 +158,15 @@ export function NoteEditorModal({
   };
 
   const handleTextareaKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      const form = e.currentTarget.form;
+      if (form && typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+      }
+      return;
+    }
+    if (e.key !== 'Enter' || e.shiftKey || e.altKey) {
       return;
     }
     const target = e.currentTarget;
@@ -339,20 +350,36 @@ export function NoteEditorModal({
       titleId="note-editor-modal-title"
       isDirty={isDirty}
       maxWidthClass="sm:max-w-xl"
-      bodyClassName="p-5 space-y-4"
+      bodyClassName="p-4 sm:p-5 space-y-4"
       footer={
-        <div className="flex items-center justify-end gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Cancelar
-          </Button>
-          <Button
-            type="submit"
-            form="note-editor-form"
-            id="note-save-btn"
-            disabled={saving}
-          >
-            {saving ? 'Salvando...' : editingNote ? 'Salvar alterações' : 'Salvar nota'}
-          </Button>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {editingNote && onShare ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                id="note-editor-share-btn"
+                onClick={() => void onShare(editingNote)}
+                aria-label="Copiar ou compartilhar nota"
+              >
+                <Share2 className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Copiar</span>
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={onClose} disabled={saving}>
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="note-editor-form"
+              id="note-save-btn"
+              disabled={saving}
+            >
+              {saving ? 'Salvando...' : editingNote ? 'Salvar alterações' : 'Salvar nota'}
+            </Button>
+          </div>
         </div>
       }
     >
@@ -425,13 +452,13 @@ export function NoteEditorModal({
                 Conteúdo
               </label>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   id="note-toolbar-bullet"
                   onClick={handleToggleBullet}
                   title="Inserir ou remover item de lista na linha atual"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-8 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                 >
                   <List className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Lista</span>
@@ -445,7 +472,7 @@ export function NoteEditorModal({
                   }}
                   title="Inserir link"
                   className={cn(
-                    'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer',
+                    'inline-flex items-center gap-1 min-h-8 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer',
                     linkBarOpen
                       ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--accent-soft-fg)]'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]',
@@ -460,7 +487,7 @@ export function NoteEditorModal({
                   onClick={() => setPreviewMode((v) => !v)}
                   aria-pressed={previewMode}
                   className={cn(
-                    'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer',
+                    'inline-flex items-center gap-1 min-h-8 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer',
                     previewMode
                       ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--accent-soft-fg)]'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]',
@@ -515,7 +542,7 @@ export function NoteEditorModal({
             {previewMode ? (
               <div
                 id="note-freeform-preview"
-                className="min-h-[180px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5"
+                className="min-h-[150px] sm:min-h-[190px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5"
               >
                 <FreeformNoteContent content={content} />
               </div>
@@ -523,27 +550,34 @@ export function NoteEditorModal({
               <textarea
                 ref={textareaRef}
                 id="note-content-textarea"
-                rows={8}
+                rows={7}
                 maxLength={NOTE_CONTENT_MAX_LENGTH}
                 placeholder={'Escreva livremente...\n\nDica: use "-" ou "." no início da linha para criar uma lista e cole links (https://...) normalmente.'}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 onKeyDown={handleTextareaKeyDown}
-                className={cn(INPUT_CLASS, 'resize-y min-h-[180px] leading-relaxed')}
+                className={cn(INPUT_CLASS, 'resize-y min-h-[150px] sm:min-h-[190px] leading-relaxed')}
               />
             )}
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Linhas iniciadas por <code>- </code> ou <code>. </code> viram lista automaticamente (Enter continua a lista). Links <code>https://</code> ficam clicáveis.
-            </p>
+            <div className="flex items-start justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+              <p>
+                Use <code>- </code> ou <code>. </code> no início da linha para lista (Enter continua). Links <code>https://</code> ficam clicáveis.
+              </p>
+              {content.length > NOTE_CONTENT_MAX_LENGTH * 0.85 ? (
+                <span className="font-tabular shrink-0">
+                  {content.length.toLocaleString('pt-BR')}/{NOTE_CONTENT_MAX_LENGTH.toLocaleString('pt-BR')}
+                </span>
+              ) : null}
+            </div>
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-[var(--text-secondary)]">
                 Tópicos ({topics.length})
               </span>
-              <span className="text-[11px] text-[var(--text-muted)]">
-                Links colados nos itens ficam clicáveis
+              <span className="text-[11px] text-[var(--text-muted)] text-right">
+                Links nos itens ficam clicáveis
               </span>
             </div>
 
@@ -552,7 +586,7 @@ export function NoteEditorModal({
                 {topics.map((item, idx) => (
                   <li
                     key={item.id}
-                    className="flex items-center gap-1.5"
+                    className="flex items-center gap-1.5 min-w-0"
                   >
                     <button
                       type="button"
@@ -561,7 +595,7 @@ export function NoteEditorModal({
                       aria-label={`Marcar tópico ${idx + 1}`}
                       onClick={() => handleToggleTopic(item.id)}
                       className={cn(
-                        'w-5 h-5 rounded border flex items-center justify-center shrink-0 cursor-pointer transition-colors',
+                        'w-5 h-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer transition-colors',
                         item.checked
                           ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
                           : 'border-[var(--border-strong)] bg-[var(--surface-canvas)]',
@@ -582,7 +616,7 @@ export function NoteEditorModal({
                       }
                       className={cn(
                         INPUT_CLASS,
-                        'py-1.5 flex-1',
+                        'py-1.5 flex-1 min-w-0',
                         item.checked && 'line-through text-[var(--text-muted)]',
                       )}
                     />
@@ -593,26 +627,26 @@ export function NoteEditorModal({
                         aria-label={`Subir tópico ${idx + 1}`}
                         disabled={idx === 0}
                         onClick={() => handleMoveTopic(idx, -1)}
-                        className="p-1 rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                       >
-                        <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ArrowUp className="w-4 h-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         aria-label={`Descer tópico ${idx + 1}`}
                         disabled={idx === topics.length - 1}
                         onClick={() => handleMoveTopic(idx, 1)}
-                        className="p-1 rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                       >
-                        <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ArrowDown className="w-4 h-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         aria-label={`Remover tópico ${idx + 1}`}
                         onClick={() => handleRemoveTopic(item.id)}
-                        className="p-1 rounded-lg text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-primary)] cursor-pointer"
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-primary)] cursor-pointer"
                       >
-                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        <X className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   </li>
@@ -626,7 +660,7 @@ export function NoteEditorModal({
                 id="note-new-topic-input"
                 type="text"
                 maxLength={NOTE_TOPIC_TEXT_MAX_LENGTH}
-                placeholder="Adicionar novo tópico (Enter para incluir)..."
+                placeholder="Novo tópico (Enter para incluir)..."
                 value={newTopicText}
                 onChange={(e) => setNewTopicText(e.target.value)}
                 onKeyDown={(e) => {
@@ -635,7 +669,7 @@ export function NoteEditorModal({
                     handleAddTopic();
                   }
                 }}
-                className={INPUT_CLASS}
+                className={cn(INPUT_CLASS, 'flex-1 min-w-0')}
               />
               <Button
                 variant="secondary"
@@ -643,9 +677,10 @@ export function NoteEditorModal({
                 id="note-add-topic-btn"
                 onClick={handleAddTopic}
                 aria-label="Adicionar tópico"
+                className="shrink-0 px-3 sm:px-4"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>Adicionar</span>
+                <span className="hidden sm:inline">Adicionar</span>
               </Button>
             </div>
           </div>
@@ -659,7 +694,7 @@ export function NoteEditorModal({
             aria-pressed={pinned}
             onClick={() => setPinned((v) => !v)}
             className={cn(
-              'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors',
+              'inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors',
               pinned
                 ? 'bg-teal-50 border-teal-300 text-teal-800 dark:bg-teal-950/60 dark:border-teal-700 dark:text-teal-200'
                 : 'bg-[var(--surface-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)]',
@@ -675,7 +710,7 @@ export function NoteEditorModal({
             aria-pressed={isPrivate}
             onClick={() => setIsPrivate((v) => !v)}
             className={cn(
-              'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors',
+              'inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors',
               isPrivate
                 ? 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/60 dark:border-amber-700 dark:text-amber-200'
                 : 'bg-[var(--surface-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)]',

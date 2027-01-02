@@ -107,14 +107,14 @@ function NotesListSection({
                 ? 'Buscar nas notas privadas'
                 : 'Buscar nas suas notas'
             }
-            className="w-full h-10 pl-9 pr-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/20"
+            className="w-full h-10 pl-9 pr-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/20"
           />
           {search ? (
             <button
               type="button"
               aria-label="Limpar busca"
               onClick={() => onSearchChange('')}
-              className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -122,7 +122,7 @@ function NotesListSection({
         </div>
 
         <div
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] shrink-0 self-start sm:self-auto"
+          className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] w-full sm:w-auto shrink-0"
           role="group"
           aria-label="Filtrar por formato"
         >
@@ -134,7 +134,7 @@ function NotesListSection({
               aria-pressed={formatFilter === f.id}
               onClick={() => onFormatFilterChange(f.id)}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors',
+                'px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors whitespace-nowrap',
                 formatFilter === f.id
                   ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
@@ -230,6 +230,7 @@ export function NotesModulePage() {
   const [publicNotes, setPublicNotes] = useState<Note[]>([]);
   const [privateNotes, setPrivateNotes] = useState<Note[]>([]);
   const [privateUnlocked, setPrivateUnlocked] = useState(false);
+  const [lockRevision, setLockRevision] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const [publicSearch, setPublicSearch] = useState('');
@@ -286,6 +287,25 @@ export function NotesModulePage() {
       setPrivateSearch('');
     }
   }, [activeTab, privateUnlocked, loadPrivate]);
+
+  // Automatically re-lock private notes and close private editor when app moves to background
+  useEffect(() => {
+    if (!privateUnlocked) return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        setPrivateUnlocked(false);
+        setPrivateNotes([]);
+        setPrivateSearch('');
+        setLockRevision((n) => n + 1);
+        setEditorOpen((open) => (open && activeTab === 'private' ? false : open));
+        setEditingNote((current) => (current?.isPrivate ? null : current));
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [privateUnlocked, activeTab]);
 
   const refreshActive = async () => {
     await loadPublic();
@@ -425,6 +445,11 @@ export function NotesModulePage() {
             >
               <Icon className="w-4 h-4" aria-hidden="true" />
               <span>{tab.label}</span>
+              {tab.id === 'public' && publicNotes.length > 0 ? (
+                <span className="text-[11px] font-tabular px-1.5 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[var(--text-muted)] leading-none">
+                  {publicNotes.length}
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -435,14 +460,14 @@ export function NotesModulePage() {
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/80 dark:bg-teal-950/50 px-3.5 py-2 text-xs sm:text-sm font-medium text-teal-900 dark:text-teal-200 flex items-center justify-between gap-2"
+          className="rounded-xl border border-teal-300/80 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/85 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-teal-900 dark:text-teal-100 flex items-center justify-between gap-2 shadow-xs"
         >
           <span>{feedback}</span>
           <button
             type="button"
             aria-label="Fechar aviso"
             onClick={() => setFeedback(null)}
-            className="p-0.5 rounded hover:bg-teal-200/50 dark:hover:bg-teal-900/60 cursor-pointer"
+            className="p-1 rounded-lg hover:bg-teal-200/60 dark:hover:bg-teal-900/80 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -469,6 +494,7 @@ export function NotesModulePage() {
         />
       ) : (
         <PrivateLockGate
+          key={lockRevision}
           setupTitle="Proteger notas privadas"
           changeTitle="Alterar proteção privada"
           setupDescription="Escolha um PIN numérico ou padrão gráfico. A mesma senha protege Notas privadas e Investimentos."
@@ -540,6 +566,7 @@ export function NotesModulePage() {
         defaultPrivate={editorDefaultPrivate}
         onClose={() => setEditorOpen(false)}
         onSave={handleSaveNote}
+        onShare={handleShareNote}
       />
     </div>
   );

@@ -29,7 +29,7 @@
 | 10 | 7 | [x] | Empacotamento PWA + Capacitor, notificações nativas e documentação final | Intermediária | **Gemini 4 Hydrogen** | - |
 | 11 | 8 | [x] | Notas — Modelo de dados, migração de schema, trava compartilhada e regras Firestore | Complexa | **Gemini 4 Neon** | Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini Helium |
 | 12 | 9 | [x] | Notas — Módulo completo (Texto livre com listas ./-, Tópicos, Links e subaba Privadas) | Complexa | **Gemini 4 Neon** | Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini Helium |
-| 13 | 10 | [ ] | Notas — Refinamento de UI/UX mobile-first e validação ponta a ponta | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Hydrogen |
+| 13 | 10 | [x] | Notas — Refinamento de UI/UX mobile-first e validação ponta a ponta | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Hydrogen |
 | 14 | 11 | [ ] | Release do Controle com Notas (Web, APK assinado e atualização HubIA) | Intermediária | **Gemini 4 Hydrogen** | - |
 
 ## Detalhamento
@@ -190,8 +190,8 @@
 - Alternativas: Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini Helium
 - Placares: LiveBench 2.0 · Coding: Gemini 4 Carbon 83.3, Gemini 4 Neon 79, Gemini Helium 73.8 | Artificial Analysis Coding Agent Index v2.1: Gemini 4 Neon 59 (xhigh), Gemini 4 Carbon 55 (high), Gemini 4 Hydrogen 52 (xhigh) | FrontierCode Leaderboard 2.0: Gemini 4 Neon 46.2 (high), Gemini 4 Carbon 42.6 (high), Gemini 4 Hydrogen 38.9 (xhigh)
 
-## [ ] Etapa 13: Notas — Refinamento de UI/UX mobile-first e validação ponta a ponta
-- Situação: Não iniciada
+## [x] Etapa 13: Notas — Refinamento de UI/UX mobile-first e validação ponta a ponta
+- Situação: Concluída
 - Depende de: etapa 12
 - Objetivo: Polir a ergonomia de leitura e edição em celular (360–412px e WebView Android com teclado virtual) e desktop: atalhos básicos no editor (inserir item de lista, alternar formato, fixar, mover entre Notas e Privadas, copiar/compartilhar), cartões legíveis com prévia limpa (nunca exibindo privadas fora da aba desbloqueada), estados vazios claros, contraste em tema claro/escuro e conforto da barra inferior com 5 itens.
 - Entrega verificável: Interface responsiva polida e validada em tema claro/escuro e mobile/desktop, com `typecheck`, suíte de testes e `build` sem erros.
