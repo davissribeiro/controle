@@ -200,4 +200,35 @@ describe('Health utils', () => {
       false,
     );
   });
+
+  it('unifies activity synonyms and strips notes/distances in topActivities stats', () => {
+    const entries = [
+      makeEntry({ date: '2026-11-01', exercise: { isRest: false, activities: ['Nadar'] } }),
+      makeEntry({ date: '2026-11-02', exercise: { isRest: false, activities: ['Natação 1500 (ok)'] } }),
+      makeEntry({ date: '2026-11-03', exercise: { isRest: false, activities: ['natação (1000m)'] } }),
+      makeEntry({ date: '2026-11-04', exercise: { isRest: false, activities: ['Hang'] } }),
+      makeEntry({ date: '2026-11-05', exercise: { isRest: false, activities: ['deadhang'] } }),
+      makeEntry({ date: '2026-11-06', exercise: { isRest: false, activities: ['Andar'] } }),
+      makeEntry({ date: '2026-11-07', exercise: { isRest: false, activities: ['Caminhada'] } }),
+      makeEntry({ date: '2026-11-08', exercise: { isRest: false, activities: ['Correr'] } }),
+      makeEntry({ date: '2026-11-09', exercise: { isRest: false, activities: ['corrida'] } }),
+      makeEntry({ date: '2026-11-10', exercise: { isRest: false, activities: ['Skate 1'] } }),
+      makeEntry({ date: '2026-11-11', exercise: { isRest: false, activities: ['skate'] } }),
+      makeEntry({ date: '2026-11-12', exercise: { isRest: false, activities: ['Força A em casa'] } }),
+      makeEntry({ date: '2026-11-13', exercise: { isRest: false, activities: ['Força B'] } }),
+      makeEntry({ date: '2026-11-14', exercise: { isRest: false, activities: ['futebol (goleiro)'] } }),
+    ];
+
+    const stats = computeHealthStats(entries);
+    const byName = new Map(stats.exercise.topActivities.map((a) => [a.name, a.count]));
+    expect(byName.get('Natação')).toBe(3);
+    expect(byName.get('Deadhang')).toBe(2);
+    expect(byName.get('Caminhada')).toBe(2);
+    expect(byName.get('Corrida')).toBe(2);
+    expect(byName.get('Skate')).toBe(2);
+    expect(byName.get('Força')).toBe(2);
+    expect(byName.get('Futebol')).toBe(1);
+    expect(byName.has('Nadar')).toBe(false);
+    expect(byName.has('Hang')).toBe(false);
+  });
 });

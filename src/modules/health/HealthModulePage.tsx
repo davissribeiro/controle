@@ -30,6 +30,7 @@ import {
   buildSleepSeries,
   buildWeightSeries,
   calculateSleepMinutes,
+  canonicalizeActivityCategory,
   computeHealthStats,
   countSkippedMealsInEntry,
   filterEntriesByPeriod,
@@ -109,11 +110,11 @@ export function HealthModulePage() {
     const counts = new Map<string, { label: string; count: number }>();
     for (const entry of entries) {
       for (const act of entry.exercise.activities) {
-        const key = act.trim().toLowerCase();
+        const { key, label } = canonicalizeActivityCategory(act);
         if (!key) continue;
         const existing = counts.get(key);
         if (existing) existing.count += 1;
-        else counts.set(key, { label: act.trim(), count: 1 });
+        else counts.set(key, { label, count: 1 });
       }
     }
     return [...counts.values()]

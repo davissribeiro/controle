@@ -324,15 +324,69 @@ export interface HealthStats {
   };
 }
 
-function normalizeActivityLabel(name: string): string {
-  const cleaned = name.trim().replace(/\.+$/, '');
-  return cleaned.toLowerCase();
+function stripAccentsLower(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 }
 
 function displayActivityLabel(raw: string): string {
   const cleaned = raw.trim().replace(/\.+$/, '');
   if (!cleaned) return '';
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+const ACTIVITY_CANONICAL_RULES: Array<{
+  pattern: RegExp;
+  key: string;
+  label: string;
+}> = [
+  { pattern: /^(?:nadar|natacao)\b/, key: 'natacao', label: 'Natação' },
+  { pattern: /^(?:dead\s*hang|hang)\b/, key: 'deadhang', label: 'Deadhang' },
+  { pattern: /^(?:andar|caminhar|caminhada)\b/, key: 'caminhada', label: 'Caminhada' },
+  { pattern: /^(?:correr|corrida)\b/, key: 'corrida', label: 'Corrida' },
+  { pattern: /^(?:flexao|flexoes)\b/, key: 'flexao', label: 'Flexão' },
+  { pattern: /^(?:escalar|escalada)\b/, key: 'escalada', label: 'Escalada' },
+  { pattern: /^skate\b/, key: 'skate', label: 'Skate' },
+  { pattern: /^basquete\b/, key: 'basquete', label: 'Basquete' },
+  { pattern: /^futebol\b/, key: 'futebol', label: 'Futebol' },
+  { pattern: /^(?:forca|treino de forca|musculacao|academia)\b/, key: 'forca', label: 'Força' },
+  { pattern: /^(?:pedalar|pedal|bike|bicicleta|ciclismo)\b/, key: 'ciclismo', label: 'Ciclismo' },
+  { pattern: /^(?:alongar|alongamento)\b/, key: 'alongamento', label: 'Alongamento' },
+];
+
+/**
+ * Groups activity variations (synonyms, parenthetical notes, and trailing numbers/distances)
+ * into a single canonical category for Health statistics while preserving the raw entry text.
+ */
+export function canonicalizeActivityCategory(raw: string): {
+  key: string;
+  label: string;
+} {
+  const withoutParens = raw
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\.+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!withoutParens) return { key: '', label: '' };
+
+  const withoutTrailingNumbers = withoutParens
+    .replace(/(?:\s+\d+(?:[.,]\d+)?\s*(?:m|km|min|h|x)?)+$/i, '')
+    .trim();
+  const base = withoutTrailingNumbers || withoutParens;
+  const norm = stripAccentsLower(base);
+
+  for (const rule of ACTIVITY_CANONICAL_RULES) {
+    if (rule.pattern.test(norm)) {
+      return { key: rule.key, label: rule.label };
+    }
+  }
+
+  return {
+    key: norm,
+    label: displayActivityLabel(base),
+  };
 }
 
 export function computeHealthStats(entries: HealthEntry[]): HealthStats {
@@ -451,14 +505,16 @@ export function computeHealthStats(entries: HealthEntry[]): HealthStats {
       if (currentStreak > longestStreak) longestStreak = currentStreak;
       prevActiveDateMs = entryMs;
 
+      const seenDayCategories = new Set<string>();
       for (const act of entry.exercise.activities) {
-        const key = normalizeActivityLabel(act);
-        if (!key) continue;
+        const { key, label } = canonicalizeActivityCategory(act);
+        if (!key || seenDayCategories.has(key)) continue;
+        seenDayCategories.add(key);
         const existing = activityCounts.get(key);
         if (existing) {
           existing.count += 1;
         } else {
-          activityCounts.set(key, { name: displayActivityLabel(act), count: 1 });
+          activityCounts.set(key, { name: label, count: 1 });
         }
       }
     } else if (entry.exercise.isRest) {
@@ -473,7 +529,7 @@ export function computeHealthStats(entries: HealthEntry[]): HealthStats {
 
   const topActivities = [...activityCounts.values()]
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'pt-BR'))
-    .slice(0, 6);
+    .slice(0, 10);
 
   return {
     totalDays,
