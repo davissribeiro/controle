@@ -28,7 +28,7 @@
 | 9 | 6 | [x] | Refinamento de UI/UX, responsividade e estados vazios | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Hydrogen |
 | 10 | 7 | [x] | Empacotamento PWA + Capacitor, notificações nativas e documentação final | Intermediária | **Gemini 4 Hydrogen** | - |
 | 11 | 8 | [x] | Notas — Modelo de dados, migração de schema, trava compartilhada e regras Firestore | Complexa | **Gemini 4 Neon** | Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini Helium |
-| 12 | 9 | [ ] | Notas — Módulo completo (Texto livre com listas ./-, Tópicos, Links e subaba Privadas) | Complexa | **Gemini 4 Neon** | Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini Helium |
+| 12 | 9 | [x] | Notas — Módulo completo (Texto livre com listas ./-, Tópicos, Links e subaba Privadas) | Complexa | **Gemini 4 Neon** | Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini Helium |
 | 13 | 10 | [ ] | Notas — Refinamento de UI/UX mobile-first e validação ponta a ponta | Intermediária | **Gemini Helium** | Gemini 4 Carbon, Gemini 4 Hydrogen |
 | 14 | 11 | [ ] | Release do Controle com Notas (Web, APK assinado e atualização HubIA) | Intermediária | **Gemini 4 Hydrogen** | - |
 
@@ -177,8 +177,8 @@
 - Alternativas: Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini Helium
 - Placares: LiveBench 2.0 · Coding: Gemini 4 Carbon 83.3, Gemini 4 Neon 79, Gemini Helium 73.8 | Artificial Analysis Coding Agent Index v2.1: Gemini 4 Neon 59 (xhigh), Gemini 4 Carbon 55 (high), Gemini 4 Hydrogen 52 (xhigh) | FrontierCode Leaderboard 2.0: Gemini 4 Neon 46.2 (high), Gemini 4 Carbon 42.6 (high), Gemini 4 Hydrogen 38.9 (xhigh)
 
-## [ ] Etapa 12: Notas — Módulo completo (Texto livre com listas ./-, Tópicos, Links e subaba Privadas)
-- Situação: Não iniciada
+## [x] Etapa 12: Notas — Módulo completo (Texto livre com listas ./-, Tópicos, Links e subaba Privadas)
+- Situação: Concluída
 - Depende de: etapa 11
 - Objetivo: Registrar o módulo `Notas` (`/notas`) como o **primeiro módulo (antes de Saúde)** no `moduleRegistry` e na navegação (desktop, mobile com 5 abas e resumo seguro na `HomePage` sem vazar notas privadas). Implementar o parser/renderizador de texto livre que identifica linhas iniciadas por traço (`-`), ponto (`. ` ou `•`) e asterisco (`*`) como lista dentro do texto livre (com continuação automática ao pressionar Enter), detecção segura de links clicáveis (`http`/`https`, abrindo com `@capacitor/browser` no Android), editor enxuto para **Texto livre** (apenas controles básicos) e **Tópicos** (lista de itens com marcação opcional e reordenação simples), além das subabas **Notas** e **Privadas** (bloqueada com a mesma senha/padrão do Financeiro e rebloqueio automático ao sair).
 - Entrega verificável: Módulo de Notas funcional com subabas Notas e Privadas, formatos texto livre (com detecção de ponto/traço) e tópicos, links clicáveis seguros, busca/fixação, isolamento de conteúdo privado e testes unitários e de interface.

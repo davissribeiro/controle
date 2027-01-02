@@ -35,11 +35,21 @@ afterEach(async () => {
 });
 
 describe('App Shell & Navigation', () => {
-  it('renders the clean home hub with all three registered modules', async () => {
+  it('renders the clean home hub with all four registered modules with Notas first before Saúde', async () => {
     await renderApp(['/']);
+
+    expect(moduleRegistry.getAll().map((m) => m.id)).toEqual([
+      'notes',
+      'health',
+      'appointments',
+      'finance',
+    ]);
 
     expect(
       screen.getByRole('heading', { name: /seu painel pessoal/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Notas' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Saúde' }),
@@ -50,6 +60,16 @@ describe('App Shell & Navigation', () => {
     expect(
       screen.getByRole('heading', { name: 'Financeiro' }),
     ).toBeInTheDocument();
+
+    // Ensure Notas card appears before Saúde card in DOM order
+    const notesCard = document.getElementById('home-module-card-notes')!;
+    const healthCard = document.getElementById('home-module-card-health')!;
+    expect(
+      Boolean(
+        notesCard.compareDocumentPosition(healthCard) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
 
     const apkLink = document.getElementById('download-apk-desktop');
     expect(apkLink).toHaveAttribute('href', '/downloads/controle.apk');

@@ -62,12 +62,32 @@ export function HomePage() {
         let total = 0;
         for (const store of mod.stores) {
           const rows = await db.getAll(store);
-          total += rows.filter((item) => !item.deletedAt).length;
+          if (store === 'notes') {
+            total += rows.filter(
+              (item) => !item.deletedAt && !('isPrivate' in item && item.isPrivate),
+            ).length;
+          } else {
+            total += rows.filter((item) => !item.deletedAt).length;
+          }
         }
         counts[mod.id] = total;
       }
 
-      // Live privacy-safe module highlights (never exposes locked Investments values)
+      // Live privacy-safe module highlights (never exposes locked Investments or Private Notes)
+      const publicNotes = (await db.getAll('notes'))
+        .filter((n) => !n.deletedAt && !n.isPrivate)
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return b.updatedAt.localeCompare(a.updatedAt);
+        });
+      if (publicNotes.length > 0) {
+        const pinnedCount = publicNotes.filter((n) => n.pinned).length;
+        hints.notes =
+          pinnedCount > 0
+            ? `${pinnedCount} ${pinnedCount === 1 ? 'fixada' : 'fixadas'} · ${publicNotes.length} ${publicNotes.length === 1 ? 'nota' : 'notas'}`
+            : `${publicNotes.length} ${publicNotes.length === 1 ? 'nota salva' : 'notas salvas'}`;
+      }
+
       const healthRows = (await db.getAll('health_entries'))
         .filter((e) => !e.deletedAt)
         .sort((a, b) => b.date.localeCompare(a.date));
@@ -154,7 +174,7 @@ export function HomePage() {
       ) : (
         <section
           aria-label="Áreas ativas"
-          className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 min-w-0"
+          className="grid gap-3 sm:gap-4 sm:grid-cols-2 min-w-0"
         >
           {enabledModules.map((mod) => {
             const Icon = mod.icon;
