@@ -56,10 +56,26 @@ export const MONTH_NAMES_LONG = [
   'Dezembro',
 ];
 
-export function getCurrentMonthKey(now: Date = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  return `${y}-${m}`;
+export function sanitizeCycleStartDay(day?: number | null): number {
+  if (typeof day !== 'number' || !Number.isFinite(day)) return 1;
+  return Math.max(1, Math.min(28, Math.round(day)));
+}
+
+export function getCurrentMonthKey(
+  now: Date = new Date(),
+  cycleStartDay: number = 1,
+): string {
+  const safeDay = sanitizeCycleStartDay(cycleStartDay);
+  let y = now.getFullYear();
+  let m = now.getMonth() + 1;
+  if (now.getDate() < safeDay) {
+    m -= 1;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    }
+  }
+  return `${y}-${String(m).padStart(2, '0')}`;
 }
 
 export function shiftMonthKey(monthKey: string, deltaMonths: number): string {

@@ -59,6 +59,7 @@ import {
   getCurrentMonthKey,
   parseShortDayMonth,
 } from '@/modules/finance/utils';
+import { usePreferencesOptional } from '@/core/preferences/PreferencesContext';
 import type { DomainStoreName, InvestmentCurrency } from '@/core/types/entities';
 
 type DataTab = 'health' | 'finance' | 'backup';
@@ -285,9 +286,11 @@ export function DataCenterPage() {
     bills: '',
     investments: '',
   });
+  const prefsCtx = usePreferencesOptional();
+  const financeCycleStartDay = prefsCtx?.preferences.financeCycleStartDay ?? 1;
   const [settlementDefaultPerson, setSettlementDefaultPerson] = useState('');
-  const [financeTargetMonth, setFinanceTargetMonth] = useState(
-    getCurrentMonthKey(),
+  const [financeTargetMonth, setFinanceTargetMonth] = useState(() =>
+    getCurrentMonthKey(new Date(), financeCycleStartDay),
   );
   const [financePreview, setFinancePreview] =
     useState<FinanceParseResult | null>(null);
@@ -534,8 +537,14 @@ export function DataCenterPage() {
     setBackupBusy(true);
     try {
       const res = await restoreFullBackupJson(backupPreview.payload, backupMode);
+      const details: string[] = [];
+      if (res.importedCount > 0) details.push(`${res.importedCount} novos`);
+      if (res.updatedCount > 0) details.push(`${res.updatedCount} atualizados`);
+      if (res.skippedCount > 0) {
+        details.push(`${res.skippedCount} ignorados por já existirem`);
+      }
       setBackupStatus(
-        `Restauração concluída: ${res.importedCount} registros gravados${res.skippedCount > 0 ? ` (${res.skippedCount} ignorados por já existirem)` : ''}.`,
+        `Restauração concluída: ${res.importedCount + res.updatedCount} registros gravados${details.length > 0 ? ` (${details.join(', ')})` : ''}.`,
       );
       setBackupPreview(null);
     } finally {
@@ -1576,7 +1585,7 @@ export function DataCenterPage() {
               </dl>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)]">
-                <div className="flex flex-wrap gap-3 text-xs">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-4 text-xs">
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="radio"
@@ -1586,6 +1595,16 @@ export function DataCenterPage() {
                       className="accent-[var(--accent-primary)]"
                     />
                     <span>Mesclar (preserva registros existentes)</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="backup-mode"
+                      checked={backupMode === 'merge_update'}
+                      onChange={() => setBackupMode('merge_update')}
+                      className="accent-[var(--accent-primary)]"
+                    />
+                    <span>Mesclar e atualizar existentes (sobrescreve apenas IDs do arquivo)</span>
                   </label>
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input

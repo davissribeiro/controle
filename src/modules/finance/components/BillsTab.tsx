@@ -25,10 +25,12 @@ import {
 import { Modal } from '@/components/ui/Modal';
 import {
   formatCurrencyBrl,
+  formatMonthKeyPtBr,
   FREQUENCY_LABELS,
   isRecurringDueInMonth,
   mergeBillsWithMonthChecks,
   parseCurrencyInput,
+  shiftMonthKey,
 } from '../utils';
 import {
   computeSettlementSummary,
@@ -39,6 +41,7 @@ import type { SaveBillInput } from '../repository';
 
 interface BillsTabProps {
   monthKey: string;
+  settlementsMonthKey?: string;
   bills: FinanceBill[];
   checks: FinanceBillCheck[];
   recurringItems: FinanceRecurringItem[];
@@ -56,6 +59,7 @@ const INPUT_CLASS =
 
 export function BillsTab({
   monthKey,
+  settlementsMonthKey,
   bills,
   checks,
   recurringItems,
@@ -67,6 +71,8 @@ export function BillsTab({
   onSaveBill,
   onDeleteBill,
 }: BillsTabProps) {
+  const effectiveSettlementsMonth =
+    settlementsMonthKey ?? shiftMonthKey(monthKey, -1);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<FinanceBill | null>(null);
   const [name, setName] = useState('');
@@ -340,12 +346,17 @@ export function BillsTab({
         </Card>
       )}
 
-      {/* Integrated Family Settlements for This Month */}
+      {/* Integrated Family Settlements (from previous reference month) */}
       {settlementsSummary.length > 0 ? (
         <Card className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-            <Users className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
-            <span>Acertos integrados deste mês</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+              <Users className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span>Acertos integrados</span>
+            </div>
+            <Badge tone="teal">
+              Ref. {formatMonthKeyPtBr(effectiveSettlementsMonth)}
+            </Badge>
           </div>
           <ul className="divide-y divide-[var(--border-subtle)]">
             {settlementsSummary.map(({ person, summary, settled }) => (

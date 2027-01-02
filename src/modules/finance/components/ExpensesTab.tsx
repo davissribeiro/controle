@@ -6,6 +6,7 @@ import {
   Receipt,
   Repeat,
   Search,
+  ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -36,6 +37,8 @@ interface ExpensesTabProps {
   expenses: FinanceExpense[];
   categories: string[];
   recurringItems: FinanceRecurringItem[];
+  isMonthAudited?: boolean;
+  onToggleMonthAudited?: () => Promise<void>;
   onSave: (input: SaveExpenseInput, editingId?: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onSaveRecurring: (
@@ -54,6 +57,8 @@ export function ExpensesTab({
   expenses,
   categories,
   recurringItems,
+  isMonthAudited = false,
+  onToggleMonthAudited,
   onSave,
   onDelete,
   onSaveRecurring,
@@ -252,18 +257,57 @@ export function ExpensesTab({
         <>
           {/* Header Summary */}
           <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-            <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Total de gastos no mês selecionado
-                </p>
-                <p className="text-2xl font-semibold font-tabular text-[var(--text-primary)] mt-0.5">
-                  {formatCurrencyBrl(monthTotal)}
-                </p>
+            <Card
+              className={cn(
+                'p-4 space-y-3',
+                isMonthAudited &&
+                  'border-emerald-300/80 dark:border-emerald-800/80 bg-emerald-50/40 dark:bg-emerald-950/20',
+              )}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Total de gastos no mês selecionado
+                  </p>
+                  <p className="text-2xl font-semibold font-tabular text-[var(--text-primary)] mt-0.5">
+                    {formatCurrencyBrl(monthTotal)}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {isMonthAudited ? (
+                    <Badge tone="emerald" className="gap-1">
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Auditado</span>
+                    </Badge>
+                  ) : (
+                    <Badge tone="neutral">Em andamento (manual)</Badge>
+                  )}
+                  <Badge tone="amber">
+                    {expenses.length} {expenses.length === 1 ? 'lançamento' : 'lançamentos'}
+                  </Badge>
+                </div>
               </div>
-              <Badge tone="amber">
-                {expenses.length} {expenses.length === 1 ? 'lançamento' : 'lançamentos'}
-              </Badge>
+
+              {onToggleMonthAudited ? (
+                <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer select-none">
+                    <input
+                      id="expense-month-audited-checkbox"
+                      type="checkbox"
+                      checked={isMonthAudited}
+                      onChange={() => {
+                        void onToggleMonthAudited();
+                      }}
+                      className="w-4 h-4 rounded accent-emerald-600 cursor-pointer"
+                    />
+                    <span>
+                      {isMonthAudited
+                        ? 'Mês auditado (fatura e extrato conferidos)'
+                        : 'Marcar mês como auditado (após conferir fatura/extrato)'}
+                    </span>
+                  </label>
+                </div>
+              ) : null}
             </Card>
 
             <Button

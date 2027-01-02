@@ -1,9 +1,13 @@
+import { PREFERENCES_UPDATED_EVENT } from '@/core/preferences/PreferencesContext';
 import { DB_VERSION, openControleDB } from '@/core/storage/db';
+import { emitStorageChange } from '@/core/storage/events';
 import type {
   AppPreferences,
   DomainEntityMap,
   DomainStoreName,
+  SyncableRecord,
 } from '@/core/types/entities';
+import { sanitizeCycleStartDay } from '@/modules/finance/utils';
 
 export const BACKUP_FORMAT = 'controle-backup';
 export const BACKUP_VERSION = 1;
@@ -126,16 +130,30 @@ export function validateBackupJson(
   };
 }
 
-export type BackupRestoreMode = 'merge' | 'replace';
+export type BackupRestoreMode = 'merge' | 'merge_update' | 'replace';
 
 export interface RestoreResult {
   importedCount: number;
+  updatedCount: number;
   skippedCount: number;
+}
+
+function nextUpdatedTimestamp(existingIso?: string, incomingIso?: string): string {
+  const nowMs = Date.now();
+  const existingMs = existingIso ? Date.parse(existingIso) : 0;
+  const incomingMs = incomingIso ? Date.parse(incomingIso) : 0;
+  const bestMs = Math.max(
+    nowMs,
+    Number.isFinite(incomingMs) ? incomingMs : 0,
+    Number.isFinite(existingMs) ? existingMs + 1000 : 0,
+  );
+  return new Date(bestMs).toISOString();
 }
 
 /**
  * Restores a validated backup into IndexedDB.
  * - 'merge': adds missing records without overwriting existing IDs (also checks unique indexes like health date and category name).
+ * - 'merge_update': adds missing records AND updates records whose ID already exists (preserving immutable createdAt/ownerId for Firestore sync), leaving all other local records untouched.
  * - 'replace': clears domain stores first and writes the backup cleanly.
  * Note: Investments PIN/pattern lock in app_meta is never overwritten by backup restore.
  */
@@ -145,11 +163,14 @@ export async function restoreFullBackupJson(
 ): Promise<RestoreResult> {
   const db = await openControleDB();
   let importedCount = 0;
+  let updatedCount = 0;
   let skippedCount = 0;
+  const touchedStores = new Set<DomainStoreName>();
 
   if (mode === 'replace') {
     for (const storeName of BACKUP_DOMAIN_STORES) {
       await db.clear(storeName);
+      touchedStores.add(storeName);
     }
   }
 
@@ -161,13 +182,39 @@ export async function restoreFullBackupJson(
         continue;
       }
 
-      if (mode === 'merge') {
-        const existingById = await db.get(storeName, rawItem.id);
+      const incoming = rawItem as SyncableRecord;
+
+      if (mode === 'merge' || mode === 'merge_update') {
+        const existingById = (await db.get(storeName, incoming.id)) as
+          | SyncableRecord
+          | undefined;
         if (existingById && !existingById.deletedAt) {
-          skippedCount += 1;
+          if (mode === 'merge') {
+            skippedCount += 1;
+            continue;
+          }
+          // merge_update: overwrite payload fields while preserving immutable Firestore fields
+          const mergedRecord = {
+            ...incoming,
+            id: existingById.id,
+            createdAt: existingById.createdAt || incoming.createdAt,
+            ownerId: existingById.ownerId ?? incoming.ownerId ?? null,
+            updatedAt: nextUpdatedTimestamp(
+              existingById.updatedAt,
+              incoming.updatedAt,
+            ),
+            syncStatus: 'pending' as const,
+          };
+          await db.put(
+            storeName,
+            mergedRecord as DomainEntityMap[typeof storeName],
+          );
+          updatedCount += 1;
+          touchedStores.add(storeName);
           continue;
         }
-        // Respect unique indexes in merge mode
+
+        // Respect unique indexes when inserting new records
         if (storeName === 'health_entries' && 'date' in rawItem) {
           const existingByDate = await db.getFromIndex(
             'health_entries',
@@ -192,21 +239,58 @@ export async function restoreFullBackupJson(
         }
       }
 
+      const recordToWrite = {
+        ...incoming,
+        syncStatus: 'pending' as const,
+      };
       await db.put(
         storeName,
-        rawItem as DomainEntityMap[typeof storeName],
+        recordToWrite as DomainEntityMap[typeof storeName],
       );
       importedCount += 1;
+      touchedStores.add(storeName);
     }
   }
 
-  if (payload.preferences && mode === 'replace') {
-    await db.put('app_meta', {
-      key: 'preferences',
-      value: payload.preferences,
-      updatedAt: new Date().toISOString(),
-    });
+  if (payload.preferences) {
+    if (mode === 'replace') {
+      await db.put('app_meta', {
+        key: 'preferences',
+        value: payload.preferences,
+        updatedAt: new Date().toISOString(),
+      });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(PREFERENCES_UPDATED_EVENT));
+      }
+    } else if (
+      typeof payload.preferences.financeCycleStartDay === 'number' &&
+      payload.preferences.financeCycleStartDay >= 1
+    ) {
+      const existingPrefEntry = await db.get('app_meta', 'preferences');
+      const currentPrefs = (existingPrefEntry?.value as AppPreferences | undefined) ?? {
+        theme: 'system',
+        disabledModules: [],
+      };
+      const nextPrefs: AppPreferences = {
+        ...currentPrefs,
+        financeCycleStartDay: sanitizeCycleStartDay(
+          payload.preferences.financeCycleStartDay,
+        ),
+      };
+      await db.put('app_meta', {
+        key: 'preferences',
+        value: nextPrefs,
+        updatedAt: new Date().toISOString(),
+      });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(PREFERENCES_UPDATED_EVENT));
+      }
+    }
   }
 
-  return { importedCount, skippedCount };
+  for (const storeName of touchedStores) {
+    emitStorageChange({ storeName, source: 'local' });
+  }
+
+  return { importedCount, updatedCount, skippedCount };
 }

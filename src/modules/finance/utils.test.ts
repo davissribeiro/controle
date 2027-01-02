@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FinanceBill, FinanceBillCheck, FinanceExpense } from '@/core/types/entities';
 import {
   calculateMonthlyEquivalent,
+  getCurrentMonthKey,
   getDueMonthsForRecurring,
   isRecurringDueInMonth,
   mergeBillsWithMonthChecks,
@@ -95,5 +96,14 @@ describe('Finance utils', () => {
 
     expect(mergeBillsWithMonthChecks(bills, checks, '2026-12')[0].paid).toBe(true);
     expect(mergeBillsWithMonthChecks(bills, checks, '2027-01')[0].paid).toBe(false);
+  });
+
+  it('keeps the previous reference month before the configured financeCycleStartDay', () => {
+    expect(getCurrentMonthKey(new Date(2027, 0, 2), 1)).toBe('2027-01');
+    expect(getCurrentMonthKey(new Date(2027, 0, 2), 4)).toBe('2026-12');
+    expect(getCurrentMonthKey(new Date(2027, 0, 3), 4)).toBe('2026-12');
+    expect(getCurrentMonthKey(new Date(2027, 0, 4), 4)).toBe('2027-01');
+    expect(getCurrentMonthKey(new Date(2026, 4, 3), 4)).toBe('2026-04');
+    expect(getCurrentMonthKey(new Date(2026, 4, 4), 4)).toBe('2026-05');
   });
 });

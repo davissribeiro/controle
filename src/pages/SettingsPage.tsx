@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  CalendarClock,
   Cloud,
   CloudOff,
   Download,
@@ -18,6 +19,11 @@ import { moduleRegistry } from '@/core/modules/registry';
 import { usePreferences } from '@/core/preferences/PreferencesContext';
 import { useSync } from '@/core/sync/SyncContext';
 import type { ThemeMode } from '@/core/types/entities';
+import {
+  formatMonthKeyPtBr,
+  getCurrentMonthKey,
+  sanitizeCycleStartDay,
+} from '@/modules/finance/utils';
 import {
   Badge,
   Button,
@@ -38,8 +44,13 @@ const THEME_OPTIONS: Array<{
 ];
 
 export function SettingsPage() {
-  const { preferences, setTheme, toggleModule, isModuleEnabled } =
-    usePreferences();
+  const {
+    preferences,
+    setTheme,
+    toggleModule,
+    isModuleEnabled,
+    setFinanceCycleStartDay,
+  } = usePreferences();
   const {
     configured,
     user,
@@ -53,6 +64,11 @@ export function SettingsPage() {
   } = useSync();
 
   const allModules = useMemo(() => moduleRegistry.getAll(), []);
+  const cycleStartDay = sanitizeCycleStartDay(preferences.financeCycleStartDay);
+  const currentCycleMonthLabel = useMemo(
+    () => formatMonthKeyPtBr(getCurrentMonthKey(new Date(), cycleStartDay)),
+    [cycleStartDay],
+  );
 
   return (
     <div className="space-y-6">
@@ -100,6 +116,49 @@ export function SettingsPage() {
               </button>
             );
           })}
+        </div>
+      </Card>
+
+      {/* Finance Cycle Start Day */}
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <CalendarClock
+                className="w-4 h-4 text-[var(--accent-primary)]"
+                aria-hidden="true"
+              />
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                Virada do mês no Financeiro
+              </h2>
+            </div>
+            <p className="text-sm text-[var(--text-secondary)]">
+              Defina o dia de fechamento/virada do seu ciclo financeiro (ex.: dia 04 para o cartão). Antes desse dia, gastos e acertos continuam abrindo no mês anterior.
+            </p>
+          </div>
+          <Badge tone="teal">Mês ativo: {currentCycleMonthLabel}</Badge>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor="settings-finance-cycle-day"
+            className="text-sm font-medium text-[var(--text-primary)]"
+          >
+            Dia de virada (1 a 28):
+          </label>
+          <select
+            id="settings-finance-cycle-day"
+            value={cycleStartDay}
+            onChange={(e) => setFinanceCycleStartDay(Number(e.target.value))}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm font-tabular text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+          >
+            {Array.from({ length: 28 }, (_, idx) => idx + 1).map((day) => (
+              <option key={day} value={day}>
+                Dia {String(day).padStart(2, '0')}
+                {day === 1 ? ' (padrão — calendário)' : ''}
+              </option>
+            ))}
+          </select>
         </div>
       </Card>
 

@@ -88,7 +88,10 @@ export function HomePage() {
         hints.appointments = `Próximo: ${dm} às ${next.time} · ${next.title}`;
       }
 
-      const curMonth = getCurrentMonthKey();
+      const curMonth = getCurrentMonthKey(
+        new Date(),
+        preferences.financeCycleStartDay,
+      );
       const monthExpenses = (await db.getAll('finance_expenses')).filter(
         (e) => !e.deletedAt && e.month === curMonth,
       );
@@ -114,7 +117,7 @@ export function HomePage() {
       active = false;
       unsub();
     };
-  }, [enabledModules]);
+  }, [enabledModules, preferences.financeCycleStartDay]);
 
   const todayLabel = useMemo(() => {
     const raw = formatTodayPtBr();

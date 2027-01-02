@@ -198,6 +198,38 @@ export const financeRepository = {
     });
   },
 
+  /* ==================== Expense Month Audit Flags ==================== */
+  async listAuditedMonths(): Promise<Set<string>> {
+    const allChecks = await billChecksRepo.list();
+    const audited = new Set<string>();
+    for (const check of allChecks) {
+      if (check.billId === 'expense_audit' && check.paid && !check.deletedAt) {
+        audited.add(check.month);
+      }
+    }
+    return audited;
+  },
+
+  async toggleMonthAudited(monthKey: string): Promise<FinanceBillCheck> {
+    const checkId = `expense_audit:${monthKey}`;
+    const existing = await billChecksRepo.getById(checkId);
+    if (existing) {
+      const nextAudited = !existing.paid;
+      const updated = await billChecksRepo.update(checkId, {
+        paid: nextAudited,
+        paidAt: nextAudited ? new Date().toISOString() : null,
+      });
+      return updated!;
+    }
+    return billChecksRepo.create({
+      id: checkId,
+      billId: 'expense_audit',
+      month: monthKey,
+      paid: true,
+      paidAt: new Date().toISOString(),
+    });
+  },
+
   /* ==================== Recurring Items ==================== */
   async listRecurring(): Promise<FinanceRecurringItem[]> {
     const all = await recurringRepo.list();

@@ -340,4 +340,67 @@ describe('New adjustment parser features', () => {
     expect(settleRes.settlements[0].name).toBe('Pessoa B');
     expect(settleRes.settlements[0].items).toHaveLength(2);
   });
+
+  it('supports merge_update restore mode preserving createdAt and parses ??/férias/gripe in compact health lines', async () => {
+    const saved = await financeRepository.saveExpense({
+      month: '2026-11',
+      amount: 100,
+      category: 'Mercado',
+      note: 'Original',
+    });
+    const extra = await financeRepository.saveExpense({
+      month: '2026-12',
+      amount: 50,
+      category: 'Lazer',
+    });
+
+    const exported = await exportFullBackupJson();
+    exported.preferences = {
+      theme: 'dark',
+      disabledModules: [],
+      financeCycleStartDay: 4,
+    };
+    exported.stores.finance_expenses = [
+      {
+        ...saved,
+        amount: 120,
+        note: 'Corrigido',
+        createdAt: '2020-01-01T00:00:00.000Z',
+        updatedAt: '2027-01-02T18:10:00.000Z',
+      },
+    ];
+
+    const res = await restoreFullBackupJson(exported, 'merge_update');
+    expect(res.updatedCount).toBe(1);
+
+    const all = await financeRepository.listAllExpenses();
+    expect(all).toHaveLength(2);
+    const updatedItem = all.find((e) => e.id === saved.id)!;
+    expect(updatedItem.amount).toBe(120);
+    expect(updatedItem.note).toBe('Corrigido');
+    expect(updatedItem.createdAt).toBe(saved.createdAt);
+    expect(all.some((e) => e.id === extra.id)).toBe(true);
+
+    const parsed = parseHealthText(
+      '19/09 - ?? férias/gripe/nadar/zero/zero/zero/zero',
+      { referenceYear: 2026, weeklyAnchor: 'end' },
+    );
+    expect(parsed.detectedWeeklyLines).toBe(1);
+    const byDate = new Map(parsed.entries.map((e) => [e.date, e]));
+    expect(byDate.get('2026-09-19')?.weightKg).toBeNull();
+    expect(byDate.get('2026-09-13')?.exercise).toEqual({
+      isRest: true,
+      activities: [],
+      note: 'Férias',
+    });
+    expect(byDate.get('2026-09-14')?.exercise).toEqual({
+      isRest: true,
+      activities: [],
+      note: 'Gripe',
+    });
+    expect(byDate.get('2026-09-15')?.exercise).toEqual({
+      isRest: false,
+      activities: ['Nadar'],
+    });
+  });
 });

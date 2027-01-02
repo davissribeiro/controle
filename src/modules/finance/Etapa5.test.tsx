@@ -53,17 +53,51 @@ describe('Finance Etapa 5 — Settlements & Protected Investments', () => {
     );
     await user.click(screen.getByRole('button', { name: /fechar formulário/i }));
 
-    // Verify synced entry appears in Contas tab
+    // Advance to next month -> Bills tab shows previous month's settlement (-R$ 45,00)
+    await user.click(document.getElementById('finance-next-month')!);
     await user.click(document.getElementById('finance-tab-bills')!);
     await waitFor(() => {
       expect(screen.getByText(/acerto — irmã/i)).toBeInTheDocument();
+      expect(screen.getByText(/-R\$\s*45,00/)).toBeInTheDocument();
     });
 
-    // Advance month and check Acertos -> x3 automatically rolled over as x2!
+    // Check Acertos in this next month -> x3 automatically rolled over as x2!
     await user.click(document.getElementById('finance-tab-settlements')!);
-    await user.click(document.getElementById('finance-next-month')!);
     await waitFor(() => {
       expect(screen.getByText('x2')).toBeInTheDocument();
+    });
+  });
+
+  it('toggles audited status on expense month without blocking edits or next month', async () => {
+    const user = userEvent.setup();
+    render(<FinanceModulePage />);
+
+    await waitFor(() => {
+      expect(document.getElementById('expense-month-audited-checkbox')).toBeInTheDocument();
+    });
+
+    const checkbox = document.getElementById(
+      'expense-month-audited-checkbox',
+    ) as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    expect(screen.getByText(/em andamento/i)).toBeInTheDocument();
+
+    await user.click(checkbox);
+    await waitFor(() => {
+      expect(
+        (document.getElementById('expense-month-audited-checkbox') as HTMLInputElement)
+          .checked,
+      ).toBe(true);
+      expect(screen.getByText(/^auditado$/i)).toBeInTheDocument();
+    });
+
+    // Next month remains independent and editable
+    await user.click(document.getElementById('finance-next-month')!);
+    await waitFor(() => {
+      expect(
+        (document.getElementById('expense-month-audited-checkbox') as HTMLInputElement)
+          .checked,
+      ).toBe(false);
     });
   });
 

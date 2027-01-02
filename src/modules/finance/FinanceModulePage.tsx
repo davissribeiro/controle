@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import {
   BarChart3,
@@ -7,6 +7,7 @@ import {
   ListChecks,
   Lock,
   Receipt,
+  ShieldCheck,
   Upload,
   Users,
 } from 'lucide-react';
@@ -19,8 +20,9 @@ import type {
   FinanceSettlementItem,
   FinanceSettlementPerson,
 } from '@/core/types/entities';
+import { usePreferencesOptional } from '@/core/preferences/PreferencesContext';
 import { subscribeStorageChanges } from '@/core/storage/events';
-import { Button, Card, PageHeader, cn } from '@/components/ui/primitives';
+import { Badge, Button, Card, PageHeader, cn } from '@/components/ui/primitives';
 import {
   financeRepository,
   type SaveBillInput,
@@ -37,6 +39,7 @@ import {
 import {
   formatMonthKeyPtBr,
   getCurrentMonthKey,
+  sanitizeCycleStartDay,
   shiftMonthKey,
 } from './utils';
 import { ExpensesTab } from './components/ExpensesTab';
@@ -68,21 +71,46 @@ const TAB_TO_IMPORT_SECTION: Record<FinanceTab, string> = {
   stats: 'expenses',
 };
 
+function buildSettledMap(checks: FinanceBillCheck[]): Record<string, boolean> {
+  const settledMap: Record<string, boolean> = {};
+  for (const check of checks) {
+    if (check.billId.startsWith('settlement:') && check.paid) {
+      const pid = check.billId.slice('settlement:'.length);
+      settledMap[pid] = true;
+    }
+  }
+  return settledMap;
+}
+
 export function FinanceModulePage() {
-  const currentMonth = getCurrentMonthKey();
+  const prefsCtx = usePreferencesOptional();
+  const cycleStartDay = sanitizeCycleStartDay(
+    prefsCtx?.preferences.financeCycleStartDay,
+  );
+  const currentMonth = getCurrentMonthKey(new Date(), cycleStartDay);
   const [monthKey, setMonthKey] = useState(currentMonth);
+  const userChangedMonthRef = useRef(false);
   const [activeTab, setActiveTab] = useState<FinanceTab>('expenses');
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!userChangedMonthRef.current) {
+      setMonthKey(currentMonth);
+    }
+  }, [currentMonth]);
 
   const [allExpenses, setAllExpenses] = useState<FinanceExpense[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [bills, setBills] = useState<FinanceBill[]>([]);
   const [billChecks, setBillChecks] = useState<FinanceBillCheck[]>([]);
+  const [auditedMonths, setAuditedMonths] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [recurringItems, setRecurringItems] = useState<FinanceRecurringItem[]>(
     [],
   );
 
-  // Settlements & Investments state
+  // Settlements (current month for Acertos tab + previous month for Contas tab) & Investments state
   const [people, setPeople] = useState<FinanceSettlementPerson[]>([]);
   const [settlementItems, setSettlementItems] = useState<
     FinanceSettlementItem[]
@@ -90,61 +118,85 @@ export function FinanceModulePage() {
   const [settledByPersonId, setSettledByPersonId] = useState<
     Record<string, boolean>
   >({});
+  const [prevSettlementItems, setPrevSettlementItems] = useState<
+    FinanceSettlementItem[]
+  >([]);
+  const [prevSettledByPersonId, setPrevSettledByPersonId] = useState<
+    Record<string, boolean>
+  >({});
   const [allSnapshots, setAllSnapshots] = useState<FinanceInvestmentSnapshot[]>(
     [],
   );
 
-  const loadData = useCallback(async (targetMonth: string) => {
-    let [expAll, cats, billList, checks, rec, ppl, sItems, snapshots] =
-      await Promise.all([
+  const prevMonthKey = useMemo(() => shiftMonthKey(monthKey, -1), [monthKey]);
+
+  const loadData = useCallback(
+    async (targetMonth: string, autoPrefillInvestments: boolean) => {
+      const prevMonth = shiftMonthKey(targetMonth, -1);
+      let [
+        expAll,
+        cats,
+        billList,
+        checks,
+        prevChecks,
+        auditedSet,
+        rec,
+        ppl,
+        sItems,
+        prevSItems,
+        snapshots,
+      ] = await Promise.all([
         financeRepository.listAllExpenses(),
         financeRepository.listCategories(),
         financeRepository.listBills(),
         financeRepository.listBillChecksByMonth(targetMonth),
+        financeRepository.listBillChecksByMonth(prevMonth),
+        financeRepository.listAuditedMonths(),
         financeRepository.listRecurring(),
         settlementsRepository.listPeople(),
         settlementsRepository.listItemsForMonthWithRollover(targetMonth),
+        settlementsRepository.listItemsForMonthWithRollover(prevMonth),
         investmentsRepository.listSnapshotsDesc(),
       ]);
 
-    // Auto pre-fill new month's investments with previous month's assets (blank values & dates)
-    const hasCurrentSnapshot = snapshots.some((s) => s.month === targetMonth);
-    const hasPreviousSnapshot = snapshots.some(
-      (s) => s.month < targetMonth && s.entries.length > 0,
-    );
-    if (!hasCurrentSnapshot && hasPreviousSnapshot) {
-      await investmentsRepository.copyFromLatestPreviousMonth(targetMonth);
-      snapshots = await investmentsRepository.listSnapshotsDesc();
-    }
-
-    const settledMap: Record<string, boolean> = {};
-    for (const check of checks) {
-      if (check.billId.startsWith('settlement:') && check.paid) {
-        const pid = check.billId.slice('settlement:'.length);
-        settledMap[pid] = true;
+      // Auto pre-fill new month's investments only when the user actually opens the Investments tab
+      if (autoPrefillInvestments) {
+        const hasCurrentSnapshot = snapshots.some((s) => s.month === targetMonth);
+        const hasPreviousSnapshot = snapshots.some(
+          (s) => s.month < targetMonth && s.entries.length > 0,
+        );
+        if (!hasCurrentSnapshot && hasPreviousSnapshot) {
+          await investmentsRepository.copyFromLatestPreviousMonth(targetMonth);
+          snapshots = await investmentsRepository.listSnapshotsDesc();
+        }
       }
-    }
 
-    setAllExpenses(expAll);
-    setCategories(cats);
-    setBills(billList);
-    setBillChecks(checks);
-    setRecurringItems(rec);
-    setPeople(ppl);
-    setSettlementItems(sItems);
-    setSettledByPersonId(settledMap);
-    setAllSnapshots(snapshots);
-    setLoading(false);
-  }, []);
+      setAllExpenses(expAll);
+      setCategories(cats);
+      setBills(billList);
+      setBillChecks(checks);
+      setAuditedMonths(auditedSet);
+      setRecurringItems(rec);
+      setPeople(ppl);
+      setSettlementItems(sItems);
+      setSettledByPersonId(buildSettledMap(checks));
+      setPrevSettlementItems(prevSItems);
+      setPrevSettledByPersonId(buildSettledMap(prevChecks));
+      setAllSnapshots(snapshots);
+      setLoading(false);
+    },
+    [],
+  );
 
   useEffect(() => {
-    void loadData(monthKey);
+    const prefill = activeTab === 'investments';
+    void loadData(monthKey, prefill);
     return subscribeStorageChanges((ev) => {
       if (ev.source === 'remote' && ev.storeName.startsWith('finance_')) {
-        void loadData(monthKey);
+        void loadData(monthKey, false);
       }
     });
-  }, [loadData, monthKey]);
+  }, [loadData, monthKey, activeTab]);
 
   const expenses = useMemo(
     () =>
@@ -170,32 +222,41 @@ export function FinanceModulePage() {
     [allSnapshots, monthKey],
   );
 
+  const isMonthAudited = auditedMonths.has(monthKey);
+
+  const refresh = () => loadData(monthKey, activeTab === 'investments');
+
   const handleSaveExpense = async (
     input: SaveExpenseInput,
     editingId?: string,
   ) => {
     await financeRepository.saveExpense(input, editingId);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleDeleteExpense = async (id: string) => {
     await financeRepository.removeExpense(id);
-    await loadData(monthKey);
+    await refresh();
+  };
+
+  const handleToggleMonthAudited = async () => {
+    await financeRepository.toggleMonthAudited(monthKey);
+    await refresh();
   };
 
   const handleSaveBill = async (input: SaveBillInput, editingId?: string) => {
     await financeRepository.saveBill(input, editingId);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleDeleteBill = async (id: string) => {
     await financeRepository.removeBill(id);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleToggleBillPaid = async (billId: string) => {
     await financeRepository.toggleBillPaid(billId, monthKey);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleSaveRecurring = async (
@@ -203,17 +264,17 @@ export function FinanceModulePage() {
     editingId?: string,
   ) => {
     await financeRepository.saveRecurring(input, editingId);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleToggleRecurring = async (id: string) => {
     await financeRepository.toggleRecurringActive(id);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleDeleteRecurring = async (id: string) => {
     await financeRepository.removeRecurring(id);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleSavePerson = async (
@@ -221,12 +282,12 @@ export function FinanceModulePage() {
     editingId?: string,
   ) => {
     await settlementsRepository.savePerson(input, editingId);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleDeletePerson = async (id: string) => {
     await settlementsRepository.removePerson(id);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleSaveSettlementItem = async (
@@ -234,32 +295,40 @@ export function FinanceModulePage() {
     editingId?: string,
   ) => {
     await settlementsRepository.saveItem(input, editingId);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleDeleteSettlementItem = async (id: string) => {
     await settlementsRepository.removeItem(id);
-    await loadData(monthKey);
+    await refresh();
   };
 
-  const handleTogglePersonSettled = async (personId: string) => {
-    await settlementsRepository.togglePersonMonthSettled(personId, monthKey);
-    await loadData(monthKey);
+  const handleTogglePersonSettled = async (
+    personId: string,
+    targetMonth: string = monthKey,
+  ) => {
+    await settlementsRepository.togglePersonMonthSettled(personId, targetMonth);
+    await refresh();
   };
 
   const handleSaveInvestmentEntry = async (input: SaveInvestmentEntryInput) => {
     await investmentsRepository.upsertEntry(monthKey, input);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleDeleteInvestmentEntry = async (entryId: string) => {
     await investmentsRepository.removeEntry(monthKey, entryId);
-    await loadData(monthKey);
+    await refresh();
   };
 
   const handleCopyPreviousInvestments = async () => {
     await investmentsRepository.copyFromLatestPreviousMonth(monthKey);
-    await loadData(monthKey);
+    await refresh();
+  };
+
+  const selectMonth = (next: string) => {
+    userChangedMonthRef.current = true;
+    setMonthKey(next);
   };
 
   const inRouter = useInRouterContext();
@@ -269,7 +338,11 @@ export function FinanceModulePage() {
     <div className="space-y-5 min-w-0">
       <PageHeader
         title="Financeiro"
-        description="Gastos e recorrentes, acertos familiares, contas mensais, patrimônio e estatísticas."
+        description={
+          cycleStartDay > 1
+            ? `Gastos e recorrentes, acertos familiares, contas mensais, patrimônio e estatísticas · Virada do mês no dia ${String(cycleStartDay).padStart(2, '0')}.`
+            : 'Gastos e recorrentes, acertos familiares, contas mensais, patrimônio e estatísticas.'
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {inRouter ? (
@@ -287,22 +360,28 @@ export function FinanceModulePage() {
                 type="button"
                 id="finance-prev-month"
                 aria-label="Mês anterior"
-                onClick={() => setMonthKey((prev) => shiftMonthKey(prev, -1))}
+                onClick={() => selectMonth(shiftMonthKey(monthKey, -1))}
                 className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
               <span
                 id="finance-current-month-label"
-                className="px-2.5 text-sm font-semibold text-[var(--text-primary)] min-w-[132px] text-center"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 text-sm font-semibold text-[var(--text-primary)] min-w-[132px] text-center"
               >
-                {formatMonthKeyPtBr(monthKey)}
+                <span>{formatMonthKeyPtBr(monthKey)}</span>
+                {isMonthAudited ? (
+                  <ShieldCheck
+                    className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                    aria-label="Gastos auditados"
+                  />
+                ) : null}
               </span>
               <button
                 type="button"
                 id="finance-next-month"
                 aria-label="Próximo mês"
-                onClick={() => setMonthKey((prev) => shiftMonthKey(prev, 1))}
+                onClick={() => selectMonth(shiftMonthKey(monthKey, 1))}
                 className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -311,12 +390,22 @@ export function FinanceModulePage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setMonthKey(currentMonth)}
+                  onClick={() => selectMonth(currentMonth)}
                 >
                   Hoje
                 </Button>
               ) : null}
             </div>
+            {cycleStartDay > 1 && inRouter ? (
+              <Link
+                to="/configuracoes"
+                title="Alterar dia de virada do mês nas Configurações"
+              >
+                <Badge tone="teal">
+                  Ciclo dia {String(cycleStartDay).padStart(2, '0')}
+                </Badge>
+              </Link>
+            ) : null}
           </div>
         }
       />
@@ -362,6 +451,8 @@ export function FinanceModulePage() {
           expenses={expenses}
           categories={categories}
           recurringItems={recurringItems}
+          isMonthAudited={isMonthAudited}
+          onToggleMonthAudited={handleToggleMonthAudited}
           onSave={handleSaveExpense}
           onDelete={handleDeleteExpense}
           onSaveRecurring={handleSaveRecurring}
@@ -378,19 +469,22 @@ export function FinanceModulePage() {
           onDeletePerson={handleDeletePerson}
           onSaveItem={handleSaveSettlementItem}
           onDeleteItem={handleDeleteSettlementItem}
-          onTogglePersonSettled={handleTogglePersonSettled}
+          onTogglePersonSettled={(pid) => handleTogglePersonSettled(pid, monthKey)}
         />
       ) : activeTab === 'bills' ? (
         <BillsTab
           monthKey={monthKey}
+          settlementsMonthKey={prevMonthKey}
           bills={bills}
           checks={billChecks}
           recurringItems={recurringItems}
           settlementPeople={people}
-          settlementItems={settlementItems}
-          settledByPersonId={settledByPersonId}
+          settlementItems={prevSettlementItems}
+          settledByPersonId={prevSettledByPersonId}
           onTogglePaid={handleToggleBillPaid}
-          onTogglePersonSettled={handleTogglePersonSettled}
+          onTogglePersonSettled={(pid) =>
+            handleTogglePersonSettled(pid, prevMonthKey)
+          }
           onSaveBill={handleSaveBill}
           onDeleteBill={handleDeleteBill}
         />
@@ -409,7 +503,7 @@ export function FinanceModulePage() {
           allExpenses={allExpenses}
           recurringItems={recurringItems}
           allSnapshots={allSnapshots}
-          onSelectMonth={setMonthKey}
+          onSelectMonth={selectMonth}
         />
       )}
     </div>

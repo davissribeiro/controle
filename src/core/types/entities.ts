@@ -203,6 +203,8 @@ export interface InvestmentsLockConfig {
 export interface AppPreferences {
   theme: ThemeMode;
   disabledModules: string[];
+  /** Day of month (1-28) when the financial cycle rolls over (default: 1) */
+  financeCycleStartDay?: number;
 }
 
 export type AppMetaKey =

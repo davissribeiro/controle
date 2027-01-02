@@ -162,6 +162,13 @@ function formatActivityLabel(raw: string): string {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
+function isNonWorkoutStatusToken(raw: string): string | null {
+  const norm = stripAccents(raw.trim().replace(/\.+$/, ''));
+  if (norm === 'ferias') return 'Férias';
+  if (norm === 'gripe' || norm === 'doente') return formatActivityLabel(raw);
+  return null;
+}
+
 function parseExerciseValue(raw: string): {
   isRest: boolean;
   activities: string[];
@@ -173,6 +180,10 @@ function parseExerciseValue(raw: string): {
   }
   if (isRestToken(trimmed)) {
     return { isRest: true, activities: [] };
+  }
+  const statusNote = isNonWorkoutStatusToken(trimmed);
+  if (statusNote) {
+    return { isRest: true, activities: [], note: statusNote };
   }
 
   const activities = parseActivitiesInput(trimmed)
@@ -189,9 +200,9 @@ function parseExerciseValue(raw: string): {
 const DATE_HEADER_RE =
   /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\s*[-–—]\s*(.+))?$/;
 
-// Matches compact weekly format: "17/01 - 80,5kg zero/andar/nadar/..."
+// Matches compact weekly format: "17/01 - 80,5kg zero/andar/nadar/..." or "19/09 - ?? zero/zero/..."
 const COMPACT_WEEKLY_RE =
-  /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*[-–—]\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg)?\s+(.+\/.+)$/i;
+  /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*[-–—]\s*(\?\?|\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg)?\s+(.+\/.+)$/i;
 
 interface RawDayBlock {
   day: number;
