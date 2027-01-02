@@ -217,9 +217,34 @@
         "syncStatus": { "type": "string", "maxLength": 16 }
       },
       "required": ["id", "ownerId", "month", "recordedAt", "entries", "createdAt", "updatedAt", "schemaVersion"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Personal note in freeform text or structured topics format, with optional privacy flag and pinning.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 180 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "format": { "type": "string", "enum": ["text", "topics"] },
+        "content": { "type": "string", "maxLength": 50000 },
+        "topics": { "type": "array", "maxItems": 300 },
+        "isPrivate": { "type": "boolean" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "number" },
+        "syncStatus": { "type": "string", "maxLength": 16 }
+      },
+      "required": ["id", "ownerId", "title", "format", "content", "topics", "isPrivate", "pinned", "createdAt", "updatedAt", "schemaVersion"]
     }
   },
   "firestore": {
+    "/notes/{docId}": {
+      "schema": "Note",
+      "description": "Per-user personal notes (general and private)."
+    },
     "/health_entries/{docId}": {
       "schema": "HealthEntry",
       "description": "Per-user daily health records."

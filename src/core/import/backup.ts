@@ -13,6 +13,7 @@ export const BACKUP_FORMAT = 'controle-backup';
 export const BACKUP_VERSION = 1;
 
 export const BACKUP_DOMAIN_STORES: readonly DomainStoreName[] = [
+  'notes',
   'health_entries',
   'appointments',
   'finance_expenses',
@@ -26,6 +27,7 @@ export const BACKUP_DOMAIN_STORES: readonly DomainStoreName[] = [
 ] as const;
 
 export const STORE_LABELS_PT: Record<DomainStoreName, string> = {
+  notes: 'Notas',
   health_entries: 'Saúde (registros diários)',
   appointments: 'Compromissos',
   finance_expenses: 'Financeiro — Gastos',

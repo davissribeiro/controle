@@ -1,9 +1,10 @@
 rules_version = '2';
 
-// Assumed Data Model (all 10 flat top-level per-user collections, docId: "{ownerId}_{localId}"):
+// Assumed Data Model (all 11 flat top-level per-user collections, docId: "{ownerId}_{localId}"):
 // Common fields on every doc: id (string <= 180, immutable), ownerId (string == auth.uid, immutable),
 //   createdAt (string <= 64, immutable), updatedAt (string <= 64), deletedAt (optional null or string <= 64),
 //   syncStatus ('local' | 'pending' | 'synced'), schemaVersion (number 1..100).
+// - notes: + title (string <= 200), format ('text'|'topics'), content (string <= 50000), topics (list <= 300), isPrivate (bool), pinned (bool).
 // - health_entries: + date (YYYY-MM-DD), meals (map 4 keys), exercise (map), optional weightKg, weightNote, sleepStart, sleepEnd, sleepMinutes, sleepNote.
 // - appointments: + title (string <= 200), date (YYYY-MM-DD), time (string <= 10), startAt (string <= 64), reminders (list <= 20), optional notes (<= 2000), completed (bool).
 // - finance_expenses: + month (YYYY-MM), amount (number >= 0), category (string <= 120), optional date, note (<= 500), installmentsTotal, installmentCurrent.
@@ -15,7 +16,7 @@ rules_version = '2';
 // - finance_settlement_items: + personId (string <= 128), month (YYYY-MM), direction ('credit'|'debit'), amount (>= 0), description (string <= 300), settled (bool), optional occurredOn, installmentsRemaining, installmentsTotal, seriesId.
 // - finance_investments: + month (YYYY-MM), recordedAt (string <= 64), entries (list <= 200), optional note (<= 500).
 //
-// Access Matrix (identical single-owner least-privilege policy across all 10 collections):
+// Access Matrix (identical single-owner least-privilege policy across all 11 collections):
 // - get, list, delete: owner only (isAuthenticated() && resource.data.ownerId == request.auth.uid)
 // - create: owner only (isAuthenticated() && request.resource.data.ownerId == request.auth.uid && docId prefixed by auth.uid + '_' && strict isValidX validator)
 // - update: owner only (isAuthenticated() && resource.data.ownerId == request.auth.uid && immutable ['id', 'ownerId', 'createdAt'] unchanged && strict isValidX validator)
@@ -259,6 +260,32 @@ service cloud.firestore {
         && data.recordedAt is string && data.recordedAt.size() >= 1 && data.recordedAt.size() <= 64
         && data.entries is list && data.entries.size() <= 200
         && isOptionalString(data, 'note', 500);
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'format', 'content', 'topics',
+          'isPrivate', 'pinned',
+          'createdAt', 'updatedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'format', 'content', 'topics',
+          'isPrivate', 'pinned',
+          'createdAt', 'updatedAt', 'deletedAt', 'syncStatus', 'schemaVersion'
+        ])
+        && hasValidCommonSyncFields(data)
+        && data.title is string && data.title.size() <= 200
+        && data.format is string && data.format in ['text', 'topics']
+        && data.content is string && data.content.size() <= 50000
+        && data.topics is list && data.topics.size() <= 300
+        && data.isPrivate is bool
+        && data.pinned is bool;
+    }
+
+    match /notes/{docId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingOwnDoc(docId) && isValidNote(request.resource.data);
+      allow update: if isDocOwner() && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']) && isValidNote(request.resource.data);
     }
 
     match /health_entries/{docId} {

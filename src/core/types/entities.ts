@@ -189,16 +189,44 @@ export interface FinanceInvestmentSnapshot extends SyncableRecord {
   note?: string;
 }
 
+/* ==================== Notas (Etapas 11 e 12) ==================== */
+
+export type NoteFormat = 'text' | 'topics';
+
+export interface NoteTopicItem {
+  id: string;
+  text: string;
+  checked?: boolean;
+}
+
+export interface Note extends SyncableRecord {
+  /** Optional title (trimmed, max 200 chars) */
+  title: string;
+  /** 'text' for freeform text (with inline list detection) or 'topics' for structured items */
+  format: NoteFormat;
+  /** Freeform body content (max 50_000 chars) */
+  content: string;
+  /** Structured topic list items (max 300 items) */
+  topics: NoteTopicItem[];
+  /** When true, note is isolated inside the PIN/pattern-protected Privadas subtab */
+  isPrivate: boolean;
+  /** When true, note appears pinned at the top of its subtab */
+  pinned: boolean;
+}
+
 /* ==================== App Metadata & Preferences ==================== */
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
-export interface InvestmentsLockConfig {
+export interface PrivateLockConfig {
   type: 'pin' | 'pattern';
   hash: string;
   salt: string;
   updatedAt: string;
 }
+
+/** Backwards-compatible alias for the shared PIN/pattern lock configuration */
+export type InvestmentsLockConfig = PrivateLockConfig;
 
 export interface AppPreferences {
   theme: ThemeMode;
@@ -220,6 +248,7 @@ export interface AppMetaEntry<T = unknown> {
 }
 
 export type DomainStoreName =
+  | 'notes'
   | 'health_entries'
   | 'appointments'
   | 'finance_expenses'
@@ -234,6 +263,7 @@ export type DomainStoreName =
 export type StoreName = DomainStoreName | 'app_meta';
 
 export interface DomainEntityMap {
+  notes: Note;
   health_entries: HealthEntry;
   appointments: Appointment;
   finance_expenses: FinanceExpense;

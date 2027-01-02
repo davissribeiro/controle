@@ -11,12 +11,21 @@ import type {
   FinanceSettlementItem,
   FinanceSettlementPerson,
   HealthEntry,
+  Note,
 } from '@/core/types/entities';
 
 export const DB_NAME = 'controle-app-db';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export interface ControleDBSchema extends DBSchema {
+  notes: {
+    key: string;
+    value: Note;
+    indexes: {
+      by_updatedAt: string;
+      by_format: string;
+    };
+  };
   health_entries: {
     key: string;
     value: HealthEntry;
@@ -178,6 +187,16 @@ export function openControleDB(): Promise<IDBPDatabase<ControleDBSchema>> {
           investmentsStore.createIndex('by_updatedAt', 'updatedAt');
 
           db.createObjectStore('app_meta', { keyPath: 'key' });
+        }
+
+        if (oldVersion < 2) {
+          if (!db.objectStoreNames.contains('notes')) {
+            const notesStore = db.createObjectStore('notes', {
+              keyPath: 'id',
+            });
+            notesStore.createIndex('by_updatedAt', 'updatedAt');
+            notesStore.createIndex('by_format', 'format');
+          }
         }
       },
     });

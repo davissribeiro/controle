@@ -12,10 +12,11 @@ afterEach(async () => {
 });
 
 describe('IndexedDB schema and Repository', () => {
-  it('initializes all version 1 object stores cleanly', async () => {
+  it('initializes all version 2 object stores cleanly', async () => {
     const db = await openControleDB();
     const storeNames = [...db.objectStoreNames].sort();
 
+    expect(db.version).toBe(2);
     expect(storeNames).toEqual([
       'app_meta',
       'appointments',
@@ -28,7 +29,56 @@ describe('IndexedDB schema and Repository', () => {
       'finance_settlement_items',
       'finance_settlement_people',
       'health_entries',
+      'notes',
     ]);
+  });
+
+  it('migrates an existing v1 database to v2 without losing records or app_meta', async () => {
+    const { openDB } = await import('idb');
+    const { DB_NAME, closeControleDB } = await import('./db');
+
+    // Simulate a legacy v1 database already populated on a user's device
+    const v1Db = await openDB(DB_NAME, 1, {
+      upgrade(db) {
+        const health = db.createObjectStore('health_entries', { keyPath: 'id' });
+        health.createIndex('by_date', 'date', { unique: true });
+        health.createIndex('by_updatedAt', 'updatedAt');
+        db.createObjectStore('app_meta', { keyPath: 'key' });
+      },
+    });
+    await v1Db.put('health_entries', {
+      id: 'h-legacy-1',
+      date: '2026-12-30',
+      weightKg: 70.2,
+      meals: {
+        morning: { text: 'Café', skipped: false },
+        lunch: { text: 'Almoço', skipped: false },
+        afternoon: { text: '', skipped: true },
+        night: { text: 'Jantar', skipped: false },
+      },
+      exercise: { isRest: true, activities: [] },
+      createdAt: '2026-12-30T10:00:00.000Z',
+      updatedAt: '2026-12-30T10:00:00.000Z',
+      deletedAt: null,
+      syncStatus: 'local',
+      schemaVersion: 1,
+    });
+    await v1Db.put('app_meta', {
+      key: 'investments_lock',
+      value: { type: 'pin', hash: 'legacy-hash', salt: 'legacy-salt', updatedAt: '2026-12-30T10:00:00.000Z' },
+      updatedAt: '2026-12-30T10:00:00.000Z',
+    });
+    v1Db.close();
+    await closeControleDB();
+
+    // Opening with v2 must preserve legacy data and create the new notes store
+    const upgraded = await openControleDB();
+    expect(upgraded.version).toBe(2);
+    expect(upgraded.objectStoreNames.contains('notes')).toBe(true);
+    const preservedHealth = await upgraded.get('health_entries', 'h-legacy-1');
+    expect(preservedHealth?.weightKg).toBe(70.2);
+    const preservedLock = await getMeta<{ type: string; hash: string }>('investments_lock');
+    expect(preservedLock?.hash).toBe('legacy-hash');
   });
 
   it('persists and retrieves app_meta preferences', async () => {
